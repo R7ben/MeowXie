@@ -25,6 +25,7 @@ const $ = (id) => document.getElementById(id);
 const todayIndex = () => new Date().getDay();
 let state = newRun(todayIndex());
 let ui = freshUi();
+let runToken = 0;          // changes on quit or restart, so a late AI reply is ignored
 let lastFocusKey = '';
 
 function freshUi() {
@@ -290,18 +291,38 @@ function renderTags() {
 }
 
 // With a help kind ('meal', 'event' or 'verdict'), the title gets a "?" button beside it.
-function title(text, help) {
+// help: 'meal', 'event' or 'verdict' adds a "?" button. exit adds an "Exit" button.
+function title(text, help, exit = false) {
   const h = el('h2', 'title', text);
   h.tabIndex = -1;
   h.dataset.title = '';
-  if (!help) return h;
+  if (!help && !exit) return h;
   const row = el('div', 'title-row');
-  const q = button('btn-help', '?', (e) => togglePanel(e.currentTarget, () => helpFor(help)), 'help');
-  q.setAttribute('aria-label', 'Help');
-  q.setAttribute('aria-haspopup', 'dialog');
-  q.setAttribute('aria-expanded', 'false');
-  row.append(h, q);
+  const actions = el('div', 'title-actions');
+  if (help) {
+    const q = button('btn-help', '?', (e) => togglePanel(e.currentTarget, () => helpFor(help)), 'help');
+    q.setAttribute('aria-label', 'Help');
+    q.setAttribute('aria-haspopup', 'dialog');
+    q.setAttribute('aria-expanded', 'false');
+    actions.appendChild(q);
+  }
+  if (exit) {
+    const x = button('btn-help btn-exit', 'Exit', (e) => togglePanel(e.currentTarget, exitPanel), 'exit');
+    x.setAttribute('aria-haspopup', 'dialog');
+    x.setAttribute('aria-expanded', 'false');
+    actions.appendChild(x);
+  }
+  row.append(h, actions);
   return row;
+}
+
+// "Leave this run?" Quit keeps the budget, currency and cat (they are stored separately).
+function exitPanel() {
+  const keep = button('btn-main', 'Keep playing', () => closePanel(), 'keep-playing');
+  const quit = button('btn-text is-no', 'Quit to start', () => { closePanel(false); restart(); }, 'quit');
+  const wrap = el('div', 'exit-actions');
+  wrap.append(keep, quit);
+  return { heading: 'Leave this run?', nodes: [wrap] };
 }
 
 // ---------- Help panel content ----------
@@ -375,7 +396,7 @@ function choiceButton(item, { selected, disabled, note, onClick }) {
 
 // Meal
 function renderMeal(content) {
-  content.appendChild(title(`${state.days[state.dayIndex]}: time to eat`, 'meal'));
+  content.appendChild(title(`${state.days[state.dayIndex]}: time to eat`, 'meal', true));
   const list = el('div', 'choices');
   for (const meal of MEALS) {
     const affordable = canAfford(state.money, meal);
@@ -408,7 +429,7 @@ function eatMeal() {
 function renderEvent(content) {
   const event = eventFor(state, state.dayIndex);
   const waiting = state.phase === 'waiting';
-  content.appendChild(title(event.title, 'event'));
+  content.appendChild(title(event.title, 'event', true));
   content.appendChild(el('p', '', event.text));
   if (!state.selectedChoiceId && !waiting && event.phone) content.appendChild(phoneMessage(event));
 
@@ -618,6 +639,7 @@ async function argue() {
 
   state = { ...state, phase: 'waiting' };
   render();
+  const token = runToken;
 
   let answer;
   try {
@@ -625,6 +647,7 @@ async function argue() {
   } catch {
     answer = fallbackVerdict(choice.price);
   }
+  if (token !== runToken || state.phase !== 'waiting') return;   // the player quit while she was thinking
 
   const verdict = answer.offline ? answer : finalVerdict(answer, {
     price: choice.price,
@@ -652,7 +675,7 @@ async function argue() {
 function renderVerdict(content) {
   const v = state.currentVerdict;
   const choice = findChoice(state, state.dayIndex, state.selectedChoiceId);
-  content.appendChild(title(`${choice.label}: her verdict`, 'verdict'));
+  content.appendChild(title(`${choice.label}: her verdict`, 'verdict', true));
   content.appendChild(el('p', `stamp stamp-${v.verdict}`, STAMP[v.verdict]));
   const card = el('div', 'quote-card');
   card.appendChild(el('p', 'muted', 'You said:'));
@@ -710,7 +733,7 @@ function todayLines() {
 }
 
 function renderResult(content) {
-  content.appendChild(title(`End of ${state.days[state.dayIndex]}`));
+  content.appendChild(title(`End of ${state.days[state.dayIndex]}`, null, true));
   const lines = el('ul', 'lines');
   for (const l of todayLines()) {
     const li = el('li', 'line');
@@ -869,6 +892,7 @@ $('how-btn').addEventListener('click', (e) => togglePanel(e.currentTarget, () =>
 // ---------- Wiring ----------
 
 function restart() {
+  runToken++;
   document.querySelectorAll('.remind-msg').forEach((p) => { p.textContent = ''; });
   state = newRun(todayIndex());
   ui = freshUi();
