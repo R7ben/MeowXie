@@ -33,7 +33,7 @@ Paste this at the top of `style.css`. Components use the variables, never raw va
   /* Meaning */
   --color-danger: #C9281A;        /* red preview day */
   --color-safe: #D8F3DF;          /* safe preview day */
-  --color-money: #1F9D63;         /* money meter, win screen */
+  --color-money: #1F9D63;         /* money meter */
   --color-energy: #FFD23F;
   --color-energy-low: #FF8A1F;
   --color-trust: #2F8FD0;
@@ -134,7 +134,7 @@ Start, Eat, Next day, Play again, Try again, Share a gift.
 | Default | `--color-action`, ink text, `--shadow-md` |
 | Hover | `--color-action-hover` |
 | Active | Moves down 5px, `--shadow-pressed`, over `--motion-press` |
-| Focus-visible | 4px solid `--color-focus` outline, 3px offset. On `--color-night` and `--color-money` screens, the outline is `--color-white` |
+| Focus-visible | 4px solid `--color-focus` outline, 3px offset. On the `--color-night` screen, the outline is `--color-white` |
 | Disabled | `--color-disabled`, `--color-disabled-text`, no shadow, `not-allowed` cursor |
 | Loading | Not used. Only Argue waits |
 
@@ -256,7 +256,7 @@ Set `aria-label` in words: "Energy, low". Low is below 30%, medium is 30% to 69%
 Wed, Thu, Fri in the top bar. Padding 7px 9px, Label style. Today: `--color-action` with ink text. Others: `--color-tab` with white text. Not clickable, so use plain text and no hover.
 
 ### 3.13 Friday receipt
-`--color-paper` card on `--color-money`. Dashed 4px ink lines between sections. Shows money left in words, one line per day with coins, paw prints, rank and worst excuse. If no excuse was weak, leave that line out.
+`--color-paper` card on `--color-sky`. The title is `--color-ink`. Dashed 4px ink lines between sections. Shows money left in words, one line per day with coins, paw prints, rank and worst excuse. If no excuse was weak, leave that line out.
 
 | Money left | Words |
 |---|---|

@@ -20,7 +20,7 @@
   /* Meaning */
   --color-danger: #C9281A;        /* red preview day */
   --color-safe: #D8F3DF;          /* safe preview day */
-  --color-money: #1F9D63;         /* money meter, win screen */
+  --color-money: #1F9D63;         /* money meter */
   --color-energy: #FFD23F;
   --color-energy-low: #FF8A1F;
   --color-trust: #2F8FD0;
@@ -468,8 +468,8 @@ h1:focus, h2:focus { outline: none; }
 
 /* ---------- End screens ---------- */
 .screen-won {
-  background: var(--color-money);
-  color: var(--color-white);
+  background: var(--color-sky);
+  color: var(--color-ink);
   padding: var(--space-5);
 }
 .screen-lost {
