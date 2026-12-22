@@ -154,7 +154,8 @@ export function finalVerdict(ai, ctx) {
   }
 
   const rememberedDay = ctx.historyDays.includes(ai.rememberedDay) ? ai.rememberedDay : null;
-  const reply = verdict === ai.verdict ? ai.reply : CANNED[verdict];
+  // The interface shows no digits (D7): a reply with digits gets the canned line.
+  const reply = verdict === ai.verdict && !/\d/.test(ai.reply) ? ai.reply : CANNED[verdict];
   return { verdict, reasonQuality: quality, reply, rememberedDay, offline: false };
 }
 

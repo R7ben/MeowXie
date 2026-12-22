@@ -4,7 +4,11 @@ Everything here is a deliberate shortcut. If a judge asks "what is simplified?",
 
 | Shortcut | Where | Why |
 |---|---|---|
-| The cat always answers as the **Offline cat** for now. No AI is connected yet, and every reply carries the "Offline cat" label | `src/cat.js` | The game loop was built first; `api/cat.js` comes next |
+| When the AI fails, is slow (over 6 seconds) or returns a bad reply, the **Offline cat** answers with a canned line and the "Offline cat" label | `src/cat.js` | Keeps the run playable; labelled so it is never passed off as AI |
+| Per-visitor limit is in memory on each server instance (20 requests per 10 minutes per IP). It resets when the instance restarts | `api/cat.js` | Basic limit is enough tonight (ARCHITECTURE.md section 8). Also set a quota limit with the provider |
+| The JSON schema uses the word "none" instead of null for `remembered_day`; the server turns it back into null | `api/cat.js` | Avoids relying on nullable types in the schema |
+| An AI reply that contains a digit is replaced by the canned line for its verdict | `src/rules.js` | No digits in the interface (D7) |
+| `package.json` exists only to set `"type": "module"`, so the function can import prices from `src/data.js`. No dependencies | `package.json` | One source of truth for prices |
 | Offline cat: RM10 or less is approved, above RM10 is bargained, trust doesn't change, canned lines only | `src/rules.js`, `src/data.js` | Fallback from ARCHITECTURE.md section 6 |
 | Three fixed events, fixed prices, fixed energy and points | `src/data.js` | Keeps the balance tested (MEOWXIE.md section 6) |
 | No saved progress. Refreshing restarts the run | `src/main.js` | A run takes minutes |

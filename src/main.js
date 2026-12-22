@@ -474,7 +474,7 @@ async function argue() {
     cheaper_option: cheaper ? cheaper.label : null,
     trust: state.trust,
     reason,
-    history: state.history.map((h) => ({ day: h.day, choice: h.choice, reason: h.reason, verdict: h.verdict }))
+    history: state.history.slice(-6).map((h) => ({ day: h.day, choice: h.choice, reason: h.reason, verdict: h.verdict }))
   };
 
   state = { ...state, phase: 'waiting' };
