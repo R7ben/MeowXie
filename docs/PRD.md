@@ -170,3 +170,4 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D11 | 6:00 PM | Friday receipt shows the worst excuse only, no best excuse | Follows DESIGN-SYSTEM.md 3.13 |
 | D12 | 6:00 PM | On Friday the big "Enough" button is always visible, before and after tapping Join | Nobody should have to tap Join first to say no |
 | D13 | 6:15 PM | Keep `package.json`, containing only `"type": "module"` and no dependencies | Lets `api/cat.js` import prices from `src/data.js`, so prices have one source |
+| D14 | 6:20 PM | Memory: `remembered_day` comes first in the schema; the prompt compares the reason with every history item, names the day on a repeat, and gives one repeat and one new-reason example. Code never sets the day itself | `remembered_day` was often empty when Thursday repeated Wednesday's excuse |
