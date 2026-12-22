@@ -9,6 +9,8 @@ const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_BODY_BYTES = 4096;
 const MAX_HISTORY = 6;
 const PROVIDER_TIMEOUT_MS = 5500;     // the browser gives up at 6 seconds
+const RETRY_STATUSES = [429, 500, 503];
+const MIN_RETRY_MS = 1500;           // retry only if this much of the time limit is left
 const REPLY_MAX = 200;
 const VERDICTS = ['approve', 'bargain', 'refuse'];
 const QUALITIES = ['good', 'weak'];
@@ -70,6 +72,11 @@ const RESPONSE_SCHEMA = {
 };
 
 // ---------- Helpers ----------
+
+// Logs only the failure type and Google's status code. Never player text or the key.
+function logFailure(type, status) {
+  console.error(JSON.stringify({ cat_failure: type, google_status: status ?? null }));
+}
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -235,43 +242,59 @@ export default async function handler(req, res) {
   if (!key) return send(res, 500, { error: 'server_error' });
   const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
 
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: userMessage(request) }] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseJsonSchema: RESPONSE_SCHEMA,
+      maxOutputTokens: 1024,
+      // Lowest level this model supports (also its default, per Google's thinking guide)
+      thinkingConfig: { thinkingLevel: 'MINIMAL' }
+    }
+  });
+
+  // One time limit covers everything: both attempts, headers and the full reply body.
+  const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-  // The time limit covers the whole exchange: headers and the full reply body.
-  let providerRes;
   let data;
   try {
-    providerRes = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: userMessage(request) }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseJsonSchema: RESPONSE_SCHEMA,
-          maxOutputTokens: 1024,
-          // Lowest level this model supports (also its default, per Google's thinking guide)
-          thinkingConfig: { thinkingLevel: 'MINIMAL' }
+    for (let attempt = 1; ; attempt++) {
+      const providerRes = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: payload,
+        signal: controller.signal
+      });
+      if (providerRes.ok) {
+        const raw = await providerRes.text();   // still inside the time limit
+        try { data = JSON.parse(raw); } catch {
+          logFailure('bad_json', providerRes.status);
+          return send(res, 502, { error: 'bad_provider_reply' });
         }
-      }),
-      signal: controller.signal
-    });
-    if (!providerRes.ok) {
-      controller.abort();                  // drop the error body
-      return send(res, 502, { error: 'provider_error' });
+        break;
+      }
+      providerRes.body?.cancel().catch(() => {});   // drop the error body unread
+      const left = PROVIDER_TIMEOUT_MS - (Date.now() - started);
+      const retry = attempt === 1 && RETRY_STATUSES.includes(providerRes.status) && left >= MIN_RETRY_MS;
+      logFailure(retry ? 'provider_status_retrying' : 'provider_status', providerRes.status);
+      if (!retry) return send(res, 502, { error: 'provider_error' });
     }
-    const raw = await providerRes.text(); // still inside the time limit
-    try { data = JSON.parse(raw); } catch { return send(res, 502, { error: 'bad_provider_reply' }); }
   } catch (err) {
-    return send(res, err?.name === 'AbortError' ? 504 : 502, { error: 'provider_unavailable' });
+    const timedOut = err?.name === 'AbortError';
+    logFailure(timedOut ? 'timeout' : 'network');
+    return send(res, timedOut ? 504 : 502, { error: 'provider_unavailable' });
   } finally {
     clearTimeout(timer);
   }
   const parts = data?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts) ? parts.filter((p) => !p.thought).map((p) => p.text || '').join('') : '';
   const verdict = checkOutput(text, request.history);
-  if (!verdict) return send(res, 502, { error: 'bad_provider_reply' });
+  if (!verdict) {
+    logFailure('bad_output', 200);
+    return send(res, 502, { error: 'bad_provider_reply' });
+  }
 
   return send(res, 200, verdict);
 }

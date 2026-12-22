@@ -171,3 +171,4 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D12 | 6:00 PM | On Friday the big "Enough" button is always visible, before and after tapping Join | Nobody should have to tap Join first to say no |
 | D13 | 6:15 PM | Keep `package.json`, containing only `"type": "module"` and no dependencies | Lets `api/cat.js` import prices from `src/data.js`, so prices have one source |
 | D14 | 6:20 PM | Memory: `remembered_day` comes first in the schema; the prompt compares the reason with every history item, names the day on a repeat, and gives one repeat and one new-reason example. Code never sets the day itself | `remembered_day` was often empty when Thursday repeated Wednesday's excuse |
+| D15 | 6:25 PM | One retry on 429, 500 or 503, only if it fits inside the existing 5.5-second total. Log only the failure type and Google's status code. Replaces the "no retries" rule in ARCHITECTURE.md | Live tests hit temporary 503s from Google |
