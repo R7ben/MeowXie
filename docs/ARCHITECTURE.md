@@ -1,0 +1,220 @@
+# ARCHITECTURE.md: structure and boundaries
+
+**Rule for the agent:** keep it this simple. If something looks too basic, check section 8 before "fixing" it.
+
+---
+
+## 1. Shape
+
+```
+Browser                                Vercel                    AI provider
+index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
+ all game state and rules          <-  checked JSON           <- JSON reply
+```
+
+- The browser owns the game.
+- The server function has one job: ask the AI for a verdict and return clean JSON.
+- The API key never reaches the browser.
+
+---
+
+## 2. Stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Interface | HTML, CSS, JavaScript modules | Buttons, text and one cat. No build step to break |
+| Libraries | None | DESIGN-SYSTEM.md covers the look; CSS covers the motion |
+| Fonts | Press Start 2P, VT323 from Google Fonts | Pixel look, one link tag |
+| Hosting | Vercel | Serves the files and the function together |
+| Server | One serverless function, Node.js | Only needed to hide the key |
+| AI | Gemini API, **to be confirmed** | Suggested. Provider sits in one file, so it can be swapped |
+| Database | None | Nothing needs saving |
+
+**Before writing `api/cat.js`, read the provider's current official docs** for the endpoint, model name and JSON output option. Don't write them from memory.
+
+---
+
+## 3. Folder map
+
+```
+/
+├── index.html          All three screens
+├── style.css           Tokens first, then components
+├── src/
+│   ├── data.js         Days, prices, points, canned lines
+│   ├── rules.js        Pure game maths
+│   ├── cat.js          Calls /api/cat, 6-second limit, fallback
+│   ├── sprite.js       Draws the cat for a mood
+│   └── main.js         State, rendering, clicks
+├── api/
+│   └── cat.js          AI call, input check, output check
+├── docs/               RULES, PRD, MEOWXIE, ARCHITECTURE, DESIGN-SYSTEM
+├── README.md
+├── SHORTCUTS.md
+├── .env.example        Variable names only, no values
+└── .gitignore          Includes .env and .env.*, but not .env.example
+```
+
+| File | Belongs here | Never here |
+|---|---|---|
+| `data.js` | Every price, energy change, point value and canned line | Logic |
+| `rules.js` | Pure functions: apply choice, end day, preview, final verdict, score | Page access, network calls |
+| `cat.js` (browser) | Fetch, timeout, picking the fallback | Prices, balances |
+| `main.js` | State, drawing, event handlers | Hard-coded game numbers |
+| `api/cat.js` | Key, prompt, provider call, validation | Balances or score |
+| `style.css` | Tokens and components from DESIGN-SYSTEM.md | Values that aren't in that file |
+
+---
+
+## 4. Data model
+
+### Conventions
+| Thing | Rule |
+|---|---|
+| Money | Whole ringgit as an integer. Every price is a whole RM. Never a decimal |
+| Energy, trust, points | Integers |
+| Fixed options | Set values from the lists below, never free text |
+| Names in code | `camelCase` in the browser, `snake_case` in the AI's JSON |
+| Time | Not stored. If a timestamp is ever needed, use UTC ISO 8601 |
+| Player text | Up to 200 characters, trimmed, shown with `textContent` only |
+
+### Fixed values
+```js
+const DAYS    = ['Wednesday', 'Thursday', 'Friday'];
+const PHASES  = ['start', 'meal', 'event', 'waiting', 'verdict', 'result', 'won', 'lost'];
+const VERDICT = ['approve', 'bargain', 'refuse'];
+const QUALITY = ['good', 'weak'];
+const MOOD    = ['suspicious', 'pleased', 'furious'];
+```
+
+### State (one object, in memory)
+```js
+{
+  phase: 'start',
+  dayIndex: 0,
+  money: 35, energy: 40, trust: 50, points: 0,
+  selectedChoiceId: null,
+  lockedChoiceIds: [],      // refused or declined today
+  currentVerdict: null,     // { verdict, reasonQuality, reply, rememberedDay, offline }
+  history: [],              // { day, choice, reason, verdict, reasonQuality }
+  ledger: []                // { day, label, money, energy }
+}
+```
+
+### Choice (in `data.js`)
+```js
+{ id: 'grab', label: 'Grab', price: 14, energy: 0, points: 20, coins: 3,
+  cheaperId: 'bus' }        // null if nothing is cheaper
+```
+
+| Choice | Price | Coins shown | Cheaper option |
+|---|---|---|---|
+| Normal meal | 9 | 2 | none |
+| Cheap meal | 5 | 1 | none |
+| Grab | 14 | 3 | bus |
+| Bus | 3 | 1 | none |
+| Full gift | 20 | 4 | shared gift |
+| Shared gift | 10 | 2 | none |
+| Club event | 6 | 1 | none |
+| Free choices | 0 | the word "Free" | none |
+
+All other numbers come from MEOWXIE.md sections 6 and 7.
+
+### Order of a day
+1. Meal applies.
+2. Event choice applies.
+3. Take 20 energy.
+4. If energy is 0 or less, go to `lost`.
+5. If it's Friday, go to `won`. Otherwise start the next day and clear `lockedChoiceIds`.
+
+---
+
+## 5. `/api/cat` contract
+
+`POST`, JSON. Request and reply formats are in MEOWXIE.md section 9.
+
+| Check on the way in | If it fails |
+|---|---|
+| Method is POST | 405 |
+| Body is under 4 KB | 413 |
+| `reason` is 1 to 200 characters after trimming | 400 |
+| `day`, `event`, `choice` match known values | 400 |
+| `history` has at most 6 items, each checked the same way | 400 |
+
+| Check on the way out | If it fails |
+|---|---|
+| Valid JSON | 502 |
+| `verdict` and `reason_quality` are allowed values | 502 |
+| `reply` is text, cut to 200 characters | 502 if missing |
+| `remembered_day` is in `history` | Set it to `null` |
+
+- Look prices up on the server from the choice. Don't trust a price sent by the browser.
+- `rules.js` then applies the "Code has the final say" table in MEOWXIE.md.
+- Don't log what players type.
+
+### Environment variables
+| Name | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Secret. Set in Vercel only |
+| `GEMINI_MODEL` | Model name, taken from the official docs |
+
+---
+
+## 6. Integrations and failure modes
+
+| What fails | What the player sees | What the code does |
+|---|---|---|
+| AI takes over 6 seconds | Offline cat | Cancel the request, use the fallback |
+| AI returns bad JSON | Offline cat | Function returns 502, browser uses the fallback |
+| Rate limit or quota reached | Offline cat | Same. No automatic retry |
+| Key missing or wrong | Offline cat | Function returns 500 without details |
+| Player offline | Offline cat | Fetch error uses the fallback |
+| Google Fonts blocked | Plain monospace text | Font stack falls back |
+| Double tap on Argue | One request | Button is disabled while waiting |
+| Page refreshed | Start screen | Accepted, see section 8 |
+
+Fallback verdict: price of RM10 or less is approved, above that is bargained. Trust doesn't change. Always show the "Offline cat" label.
+
+---
+
+## 7. Performance budget
+
+| Item | Limit |
+|---|---|
+| Our HTML, CSS and JavaScript together | 100 KB uncompressed |
+| Libraries | 0 |
+| Images | 0 files. The cat and coins are inline SVG |
+| Game usable on a normal phone connection | Under 2 seconds |
+| Response to a tap | Under 100 ms, except the AI |
+| AI reply | 6-second hard limit |
+| AI calls per run | About 3. One per argument, never on typing or preview |
+| Animation | `transform` and `opacity` only |
+
+---
+
+## 8. Known trade-offs: do not "fix"
+
+| We left out | Why |
+|---|---|
+| Framework (React, Next.js) | Three screens. Setup costs time and earns nothing |
+| Build step, TypeScript | Fewer things to break before 8:30 PM |
+| Database and saved runs | A run takes minutes |
+| Automated tests | Use the manual checklist in MEOWXIE.md section 14 |
+| Streaming the reply | It's one or two sentences |
+| Caching AI replies | Replies depend on what each player types |
+| Server-side game state | Players can edit their own game in browser tools. It only affects them |
+| Retries on the AI call | They'd make the player wait. The offline cat is faster |
+| Fixed events and prices | Keeps the balance tested |
+| Strong rate limiting | A basic per-visitor limit is enough tonight. Also set a spending or quota limit with the provider |
+
+---
+
+## 9. Agent working rules
+
+- Build only what the current prompt asks for.
+- Commit after each working step with a short message.
+- Start from an empty repo. Never paste code from an older project.
+- Before adding a file, library or feature not listed here, stop and ask.
+- Never commit `.env`, a key or a token.
+- Add anything simplified or hard-coded to `SHORTCUTS.md` straight away.
+- After 6:30 PM MYT, fix bugs only.
