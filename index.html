@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meowxie: Survive Till Friday</title>
+  <meta name="description" content="Make your money last till Friday. Convince a suspicious cat banker before you spend.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <main class="app">
+
+    <!-- Screen 1: Start -->
+    <section id="screen-start" class="screen screen-start" aria-labelledby="start-title">
+      <h1 id="start-title" class="logo" tabindex="-1">Meowxie</h1>
+      <p class="subtitle">Survive till Friday</p>
+      <div id="start-cat" class="start-cat"></div>
+      <p class="quote">"Three days. Convince me."</p>
+      <p class="intro">Your money has to last until Friday ends. Eat, deal with one problem a day, and argue with Meowxie before you spend. If your energy runs out, you collapse.</p>
+      <button id="start-btn" class="btn-main" type="button">Start Wednesday</button>
+    </section>
+
+    <!-- Screen 2: Day -->
+    <section id="screen-day" class="screen screen-day" hidden>
+      <header class="topbar">
+        <ol class="tabs" aria-label="Days">
+          <li class="tab" data-day="0">Wed</li>
+          <li class="tab" data-day="1">Thu</li>
+          <li class="tab" data-day="2">Fri</li>
+        </ol>
+      </header>
+
+      <div class="meters">
+        <div class="meter" id="meter-money">
+          <span class="meter-label">Money</span>
+          <div class="bar" role="img"><div class="bar-fill fill-money"></div></div>
+        </div>
+        <div class="meter" id="meter-energy">
+          <span class="meter-label">Energy</span>
+          <div class="bar" role="img"><div class="bar-fill fill-energy"></div></div>
+        </div>
+        <div class="meter" id="meter-trust">
+          <span class="meter-label">Trust</span>
+          <div class="bar" role="img"><div class="bar-fill fill-trust"></div></div>
+        </div>
+      </div>
+
+      <div class="scene">
+        <svg class="skyline" viewBox="0 0 100 30" shape-rendering="crispEdges" aria-hidden="true">
+          <rect class="sky-building" x="0" y="12" width="14" height="18"/>
+          <rect class="sky-building" x="16" y="6" width="12" height="24"/>
+          <rect class="sky-building" x="30" y="16" width="16" height="14"/>
+          <rect class="sky-building" x="48" y="9" width="10" height="21"/>
+          <rect class="sky-building" x="60" y="14" width="18" height="16"/>
+          <rect class="sky-building" x="80" y="4" width="11" height="26"/>
+          <rect class="sky-building" x="93" y="13" width="7" height="17"/>
+          <rect class="sky-window" x="19" y="9" width="2" height="2"/>
+          <rect class="sky-window" x="23" y="13" width="2" height="2"/>
+          <rect class="sky-window" x="51" y="12" width="2" height="2"/>
+          <rect class="sky-window" x="64" y="17" width="2" height="2"/>
+          <rect class="sky-window" x="70" y="17" width="2" height="2"/>
+          <rect class="sky-window" x="83" y="7" width="2" height="2"/>
+          <rect class="sky-window" x="86" y="12" width="2" height="2"/>
+          <rect class="sky-window" x="4" y="15" width="2" height="2"/>
+        </svg>
+        <div class="scene-row">
+          <div id="day-cat" class="day-cat"></div>
+          <div class="bubble-wrap">
+            <p id="bubble" class="bubble" aria-live="polite"></p>
+            <div id="tags" class="tags"></div>
+          </div>
+        </div>
+        <div class="counter"></div>
+      </div>
+
+      <div id="day-content" class="content"></div>
+    </section>
+
+    <!-- Screen 3a: Friday receipt -->
+    <section id="screen-won" class="screen screen-won on-dark" hidden aria-labelledby="won-title">
+      <h1 id="won-title" class="end-title" tabindex="-1">Friday survived</h1>
+      <div id="won-cat" class="end-cat"></div>
+      <div id="receipt" class="receipt"></div>
+      <button id="again-btn" class="btn-main" type="button">Play again</button>
+    </section>
+
+    <!-- Screen 3b: Collapse -->
+    <section id="screen-lost" class="screen screen-lost on-dark" hidden aria-labelledby="lost-title">
+      <h1 id="lost-title" class="end-title" tabindex="-1">Collapse</h1>
+      <div id="lost-cat" class="end-cat"></div>
+      <p class="end-text">Your energy ran out before Friday ended.</p>
+      <p class="end-label">What drained you most</p>
+      <p id="drain" class="end-quote"></p>
+      <button id="retry-btn" class="btn-main" type="button">Try again</button>
+    </section>
+
+  </main>
+</body>
+</html>

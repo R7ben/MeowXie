@@ -1,0 +1,509 @@
+/* Tokens: copied from DESIGN-SYSTEM.md section 1. Components use these. */
+:root {
+  /* Base */
+  --color-ink: #17132B;           /* text, borders, shadows, top bar */
+  --color-paper: #FFFAF0;         /* cards, speech bubble */
+  --color-white: #FFFFFF;         /* inputs, empty part of meters */
+  --color-ground: #FFE9C9;        /* day screen background */
+  --color-muted: #4D4668;         /* secondary text on paper or white */
+  --color-tab: #3B3558;           /* day tabs that aren't today */
+
+  /* Actions */
+  --color-action: #FFD23F;        /* main button, selected choice */
+  --color-action-hover: #FFDF73;
+  --color-argue: #B92A1B;         /* Argue button, verdict stamp */
+  --color-argue-hover: #9E2114;
+  --color-disabled: #D9D5CC;
+  --color-disabled-text: #5A556B;
+  --color-focus: #1F4FD0;
+
+  /* Meaning */
+  --color-danger: #C9281A;        /* red preview day */
+  --color-safe: #D8F3DF;          /* safe preview day */
+  --color-money: #1F9D63;         /* money meter, win screen */
+  --color-energy: #FFD23F;
+  --color-energy-low: #FF8A1F;
+  --color-trust: #2F8FD0;
+  --color-trust-low: #E2412F;
+
+  /* Scene */
+  --color-sky: #8FD3E8;
+  --color-skyline: #5FB0CC;
+  --color-window: #FFE27A;
+  --color-counter: #E2412F;
+  --color-counter-edge: #FFB199;
+  --color-night: #2B2740;         /* collapse screen */
+  --color-coin: #FF9F1C;
+  --color-coin-shine: #FFF3C4;
+
+  /* Type */
+  --font-display: 'Press Start 2P', monospace;
+  --font-body: 'VT323', monospace;
+  --text-logo: 42px;
+  --text-hero: 24px;
+  --text-title: 15px;
+  --text-button: 14px;
+  --text-label: 12px;
+  --text-body: 22px;
+  --text-body-lg: 26px;
+  --text-input: 20px;
+
+  /* Space */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;
+  --space-4: 16px; --space-5: 24px; --space-6: 32px;
+
+  /* Shape */
+  --radius: 0;
+  --border: 4px solid var(--color-ink);
+  --border-thin: 3px solid var(--color-ink);
+
+  /* Shadow: solid, never blurred */
+  --shadow-sm: 0 4px 0 var(--color-ink);
+  --shadow-md: 0 6px 0 var(--color-ink);
+  --shadow-pressed: 0 1px 0 var(--color-ink);
+
+  /* Motion */
+  --motion-press: 80ms;
+  --motion-meter: 400ms;
+  --motion-stamp: 240ms;
+  --motion-shake: 300ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--color-sky);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.1;
+  font-weight: 400;
+}
+
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; font-weight: 400; }
+ol, ul { list-style: none; }
+[hidden] { display: none !important; }
+
+/* Layout: one column, 420px on laptops, full width on phones (DESIGN-SYSTEM.md section 2) */
+.app {
+  max-width: 420px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+.screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+:focus-visible {
+  outline: 4px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.on-dark :focus-visible { outline-color: var(--color-white); }
+
+h1:focus, h2:focus { outline: none; }
+
+/* ---------- Main button (3.1) ---------- */
+.btn-main {
+  height: 56px;
+  padding: 0 var(--space-4);
+  width: 100%;
+  font-family: var(--font-display);
+  font-size: var(--text-button);
+  line-height: 1.2;
+  color: var(--color-ink);
+  background: var(--color-action);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition: transform var(--motion-press), box-shadow var(--motion-press);
+}
+.btn-main:hover:not(:disabled) { background: var(--color-action-hover); }
+.btn-main:active:not(:disabled) { transform: translateY(5px); box-shadow: var(--shadow-pressed); }
+.btn-main:disabled {
+  background: var(--color-disabled);
+  color: var(--color-disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.btn-enough { height: 88px; font-size: 30px; }
+
+/* ---------- Argue button (3.2) ---------- */
+.btn-argue {
+  height: 52px;
+  padding: 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+  line-height: 1.2;
+  color: var(--color-white);
+  background: var(--color-argue);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  flex: none;
+  transition: transform var(--motion-press), box-shadow var(--motion-press);
+}
+.btn-argue:hover:not(:disabled) { background: var(--color-argue-hover); }
+.btn-argue:active:not(:disabled) { transform: translateY(3px); box-shadow: var(--shadow-pressed); }
+.btn-argue:disabled {
+  background: var(--color-disabled);
+  color: var(--color-disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ---------- Text button (3.3) ---------- */
+.btn-text {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  align-self: center;
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.1;
+  color: var(--color-ink);
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.btn-text:hover:not(:disabled) { background: var(--color-action); }
+.btn-text:active:not(:disabled) { background: var(--color-action-hover); }
+.btn-text:disabled { color: var(--color-disabled-text); text-decoration: none; cursor: not-allowed; }
+
+/* ---------- Choice button (3.4) ---------- */
+.choices { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.choice {
+  min-height: 50px;
+  padding: 6px 12px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.1;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform var(--motion-press), box-shadow var(--motion-press);
+}
+.choice:hover:not(:disabled) { background: var(--color-white); }
+.choice:active:not(:disabled) { transform: translateY(3px); box-shadow: var(--shadow-pressed); }
+.choice[aria-pressed="true"] { background: var(--color-action); }
+.choice:disabled {
+  background: var(--color-disabled);
+  color: var(--color-disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.choice-name { display: flex; flex-direction: column; }
+.choice-note { color: var(--color-muted); }
+.choice:disabled .choice-note { color: var(--color-disabled-text); }
+
+/* ---------- Reason box (3.5) ---------- */
+.reason { display: flex; flex-direction: column; gap: var(--space-2); }
+.reason-label { font-family: var(--font-body); font-size: var(--text-body); }
+.reason-row { display: flex; gap: var(--space-2); }
+.reason-input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 9px;
+  font-family: var(--font-body);
+  font-size: var(--text-input);
+  line-height: 1.1;
+  color: var(--color-ink);
+  background: var(--color-white);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+.reason-input::placeholder { color: var(--color-muted); }
+.reason-input[readonly] { background: var(--color-disabled); }
+
+/* ---------- Top bar and day tabs (3.12) ---------- */
+.topbar {
+  background: var(--color-ink);
+  padding: var(--space-2) var(--space-4);
+}
+.tabs { display: flex; gap: var(--space-2); }
+.tab {
+  padding: 7px 9px;
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+  line-height: 1.2;
+  background: var(--color-tab);
+  color: var(--color-white);
+}
+.tab.is-today { background: var(--color-action); color: var(--color-ink); }
+
+/* ---------- Meters (3.6) ---------- */
+.meters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+}
+.meter { display: flex; flex-direction: column; gap: var(--space-1); }
+.meter-label {
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+  line-height: 1.2;
+}
+.bar {
+  height: 20px;
+  background: var(--color-white);
+  border: var(--border-thin);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform var(--motion-meter) var(--ease-out);
+}
+.fill-money { background: var(--color-money); }
+.fill-energy { background: var(--color-energy); }
+.fill-energy.is-low { background: var(--color-energy-low); }
+.fill-trust { background: var(--color-trust); }
+.fill-trust.is-low { background: var(--color-trust-low); }
+
+/* ---------- Scene ---------- */
+.scene {
+  position: relative;
+  background: var(--color-sky);
+  overflow: hidden;
+}
+.skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--space-5);
+  width: 100%;
+  height: auto;
+}
+.sky-building { fill: var(--color-skyline); }
+.sky-window { fill: var(--color-window); }
+.scene-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) 0;
+}
+.day-cat { flex: none; display: flex; }
+.bubble-wrap { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+.counter {
+  position: relative;
+  height: var(--space-5);
+  background: var(--color-counter);
+  border-top: var(--space-1) solid var(--color-counter-edge);
+}
+
+/* ---------- Speech bubble (3.9) ---------- */
+.bubble {
+  background: var(--color-paper);
+  border: var(--border);
+  padding: 9px 11px;
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.1;
+}
+
+/* ---------- Tags (3.11) ---------- */
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.tags:empty { display: none; }
+.tag { padding: 6px 10px; }
+.tag-memory { background: var(--color-ink); color: var(--color-white); }
+.tag-offline { background: var(--color-disabled); color: var(--color-ink); }
+
+/* ---------- Day content ---------- */
+.screen-day { background: var(--color-ground); gap: 0; }
+.screen-day .meters { padding-top: var(--space-3); padding-bottom: var(--space-3); }
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: 1.45;
+}
+.muted { color: var(--color-muted); }
+.said { font-size: var(--text-body-lg); line-height: 1.15; overflow-wrap: anywhere; }
+
+/* ---------- What-if preview (3.7) ---------- */
+.whatif { display: flex; flex-direction: column; gap: var(--space-2); }
+.whatif-label {
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+  line-height: 1.2;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.day-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 6px 9px;
+  background: var(--color-safe);
+  color: var(--color-ink);
+  border: var(--border-thin);
+}
+.day-box.is-danger { background: var(--color-danger); color: var(--color-white); }
+.day-box.is-done { background: var(--color-disabled); color: var(--color-disabled-text); }
+.day-box.shake { animation: shake var(--motion-shake) var(--ease-out) 1; }
+.day-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+  line-height: 1.2;
+}
+.warn { width: var(--space-3); height: var(--space-3); fill: currentColor; flex: none; }
+.mini-bar {
+  height: 18px;
+  background: var(--color-white);
+  border: var(--border-thin);
+  overflow: hidden;
+}
+.mini-fill { height: 100%; width: 100%; transform-origin: left center; }
+.mini-fill.fill-money { background: var(--color-money); }
+.mini-fill.fill-energy { background: var(--color-energy); }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* ---------- Coins (3.8) and paw prints ---------- */
+.coins { display: inline-flex; gap: var(--space-1); flex: none; }
+.coin { height: 24px; width: 24px; }
+.coin-edge { fill: var(--color-ink); }
+.coin-face { fill: var(--color-coin); }
+.coin-shine { fill: var(--color-coin-shine); }
+.free { flex: none; }
+
+.paws { display: inline-flex; gap: var(--space-2); }
+.paw { height: 24px; width: 24px; fill: var(--color-ink); }
+
+/* ---------- Verdict stamp (3.10) ---------- */
+.stamp {
+  align-self: center;
+  padding: 14px 20px;
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  line-height: 1.35;
+  color: var(--color-argue);
+  background: var(--color-paper);
+  border: 6px solid var(--color-argue);
+  transform: rotate(-4deg);
+  animation: stamp var(--motion-stamp) var(--ease-out) 1;
+}
+@keyframes stamp {
+  from { transform: scale(1.6) rotate(-4deg); }
+  to { transform: scale(1) rotate(-4deg); }
+}
+
+/* ---------- Result list ---------- */
+.lines { display: flex; flex-direction: column; gap: var(--space-2); }
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* ---------- Start screen ---------- */
+.screen-start {
+  background: var(--color-ground);
+  padding: var(--space-5);
+  align-items: center;
+  text-align: center;
+}
+.logo {
+  font-family: var(--font-display);
+  font-size: var(--text-logo);
+  line-height: 1.1;
+}
+.subtitle {
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  line-height: 1.35;
+}
+.start-cat { display: flex; justify-content: center; }
+.quote { font-size: var(--text-body-lg); line-height: 1.15; }
+
+/* ---------- End screens ---------- */
+.screen-won {
+  background: var(--color-money);
+  color: var(--color-white);
+  padding: var(--space-5);
+}
+.screen-lost {
+  background: var(--color-night);
+  color: var(--color-white);
+  padding: var(--space-5);
+}
+.end-title {
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  line-height: 1.35;
+  text-align: center;
+}
+.end-cat { display: flex; justify-content: center; }
+.end-label {
+  font-family: var(--font-display);
+  font-size: var(--text-label);
+  line-height: 1.2;
+}
+.end-quote { font-size: var(--text-body-lg); line-height: 1.15; }
+
+/* ---------- Friday receipt (3.13) ---------- */
+.receipt {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border: var(--border);
+  box-shadow: var(--shadow-md);
+}
+.receipt-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+.receipt-section + .receipt-section { border-top: 4px dashed var(--color-ink); }
+.receipt-day { display: flex; flex-direction: column; }
+.rank { font-size: var(--text-body-lg); line-height: 1.15; }
+
+/* ---------- Reduced motion: show the final state ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

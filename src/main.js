@@ -1,0 +1,662 @@
+// State, drawing and clicks. Game numbers come from data.js; maths from rules.js.
+// Player text and cat replies are only ever shown with textContent.
+
+import {
+  DAYS, LIMITS, MEALS, FREE_LINES, CAT_LINES, STAMP, COIN_LABELS
+} from './data.js';
+import {
+  newRun, eventFor, findChoice, findMeal, cheaperOption, canAfford, applyChoice,
+  endDay, startNextDay, previewWeek, trustAfter, fallbackVerdict, finalVerdict,
+  score, rankFor, moneyWords, spendingByDay, biggestDrain, worstExcuse
+} from './rules.js';
+import { askCat } from './cat.js';
+import { drawCat } from './sprite.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const $ = (id) => document.getElementById(id);
+
+let state = newRun();
+let ui = freshUi();
+let lastFocusKey = '';
+
+function freshUi() {
+  return {
+    mealId: null,          // meal picked but not eaten yet
+    draftReason: '',
+    argueOpen: false,      // Friday: "Argue to join anyway" opened the reason box
+    prevDanger: [false, false, false]
+  };
+}
+
+// ---------- Small DOM helpers ----------
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(className, text, onClick, key) {
+  const b = el('button', className, text);
+  b.type = 'button';
+  if (key) b.dataset.key = key;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function pixelSvg(rows, classes, className, size) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${rows[0].length} ${rows.length}`);
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  if (size) { svg.setAttribute('width', size); svg.setAttribute('height', size); }
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (!classes[ch]) return;
+      const r = document.createElementNS(SVG_NS, 'rect');
+      r.setAttribute('x', x); r.setAttribute('y', y);
+      r.setAttribute('width', 1); r.setAttribute('height', 1);
+      r.setAttribute('class', classes[ch]);
+      svg.appendChild(r);
+    });
+  });
+  return svg;
+}
+
+const COIN_ROWS = [
+  '..KKKK..',
+  '.KCCCCK.',
+  'KCSSCCCK',
+  'KCSCCCCK',
+  'KCCCCCCK',
+  'KCCCCCCK',
+  '.KCCCCK.',
+  '..KKKK..'
+];
+const WARN_ROWS = [
+  '....X....',
+  '...XXX...',
+  '...X.X...',
+  '..XX.XX..',
+  '..XX.XX..',
+  '.XXXXXXX.',
+  '.XXX.XXX.',
+  'XXXXXXXXX'
+];
+const PAW_ROWS = [
+  '.X.X.X.',
+  '.X.X.X.',
+  '.......',
+  '..XXX..',
+  '.XXXXX.',
+  '.XXXXX.',
+  '..X.X..'
+];
+
+function coins(count) {
+  if (count === 0) return el('span', 'free', 'Free');
+  const wrap = el('span', 'coins');
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', COIN_LABELS[count]);
+  for (let i = 0; i < count; i++) {
+    wrap.appendChild(pixelSvg(COIN_ROWS, { K: 'coin-edge', C: 'coin-face', S: 'coin-shine' }, 'coin'));
+  }
+  return wrap;
+}
+
+function paws(count) {
+  const wrap = el('span', 'paws');
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', ['', 'One paw print', 'Two paw prints', 'Three paw prints'][count]);
+  for (let i = 0; i < count; i++) wrap.appendChild(pixelSvg(PAW_ROWS, { X: 'paw-pad' }, 'paw'));
+  return wrap;
+}
+
+function levelWord(fraction) {
+  if (fraction < 0.3) return 'low';
+  if (fraction < 0.7) return 'medium';
+  return 'high';
+}
+
+function fraction(value, full) {
+  return Math.max(0, Math.min(1, value / full));
+}
+
+// ---------- Screens ----------
+
+function showScreen(name) {
+  for (const s of ['start', 'day', 'won', 'lost']) $(`screen-${s}`).hidden = s !== name;
+}
+
+function screenFor(phase) {
+  if (phase === 'start') return 'start';
+  if (phase === 'won' || phase === 'lost') return phase;
+  return 'day';
+}
+
+function render() {
+  const active = document.activeElement;
+  const activeKey = active && active.dataset ? active.dataset.key : null;
+
+  const screen = screenFor(state.phase);
+  showScreen(screen);
+  if (screen === 'start') renderStart();
+  if (screen === 'day') renderDay();
+  if (screen === 'won') renderWon();
+  if (screen === 'lost') renderLost();
+
+  // Move focus to the new title when the day or screen changes;
+  // otherwise keep focus on the same control if it was redrawn.
+  const focusKey = `${screen}-${state.dayIndex}`;
+  if (focusKey !== lastFocusKey) {
+    lastFocusKey = focusKey;
+    const title = document.querySelector(`#screen-${screen} [data-title]`) ||
+      document.querySelector(`#screen-${screen} h1`);
+    if (title) title.focus();
+  } else if (activeKey && !document.body.contains(active)) {
+    const again = document.querySelector(`[data-key="${activeKey}"]`);
+    const fallback = document.querySelector('#day-content [data-primary]') || document.querySelector('#day-content [data-title]');
+    (again && !again.disabled ? again : fallback)?.focus();
+  }
+}
+
+function renderStart() {
+  const holder = $('start-cat');
+  holder.replaceChildren(drawCat('suspicious', 270));
+}
+
+// ---------- Day screen ----------
+
+function renderDay() {
+  document.querySelectorAll('.tab').forEach((tab) => {
+    const today = Number(tab.dataset.day) === state.dayIndex;
+    tab.classList.toggle('is-today', today);
+    if (today) tab.setAttribute('aria-current', 'date'); else tab.removeAttribute('aria-current');
+  });
+  renderMeters();
+
+  const { line, mood } = catSays();
+  $('day-cat').replaceChildren(drawCat(mood, 130));
+  $('bubble').textContent = line;
+  renderTags();
+
+  const content = $('day-content');
+  content.replaceChildren();
+  if (state.phase === 'meal') renderMeal(content);
+  else if (state.phase === 'event' || state.phase === 'waiting') renderEvent(content);
+  else if (state.phase === 'verdict') renderVerdict(content);
+  else if (state.phase === 'result') renderResult(content);
+}
+
+function setMeter(id, value, full, lowBelow) {
+  const meter = $(id);
+  const f = fraction(value, full);
+  const fill = meter.querySelector('.bar-fill');
+  fill.style.transform = `scaleX(${f})`;
+  if (lowBelow !== undefined) fill.classList.toggle('is-low', value < lowBelow);
+  const name = meter.querySelector('.meter-label').textContent;
+  meter.querySelector('.bar').setAttribute('aria-label', `${name}, ${levelWord(f)}`);
+}
+
+function renderMeters() {
+  setMeter('meter-money', state.money, LIMITS.moneyFull);
+  setMeter('meter-energy', state.energy, LIMITS.energyMax, LIMITS.energyLowBelow);
+  setMeter('meter-trust', state.trust, LIMITS.trustMax, LIMITS.trustLowBelow);
+}
+
+function catSays() {
+  const event = eventFor(state.dayIndex);
+  const choice = state.selectedChoiceId ? findChoice(state.dayIndex, state.selectedChoiceId) : null;
+  const v = state.currentVerdict;
+
+  switch (state.phase) {
+    case 'meal':
+      return ui.mealId === 'skip'
+        ? { line: FREE_LINES.skip, mood: 'suspicious' }
+        : { line: CAT_LINES.meal, mood: 'suspicious' };
+    case 'event':
+      if (!choice) return { line: event.catLine, mood: 'suspicious' };
+      if (choice.price > 0) return { line: CAT_LINES.paidPrompt(choice.label), mood: 'suspicious' };
+      return { line: FREE_LINES[choice.id], mood: choice.id === 'enough' ? 'pleased' : 'suspicious' };
+    case 'waiting':
+      return { line: CAT_LINES.waiting, mood: 'suspicious' };
+    case 'verdict': {
+      let mood = 'suspicious';
+      if (v.verdict === 'approve') mood = 'pleased';
+      if (v.verdict === 'refuse' || v.reasonQuality === 'weak') mood = 'furious';
+      return { line: v.reply, mood };
+    }
+    case 'result': {
+      const today = todayLines();
+      if (today.some((l) => l.id === 'enough')) return { line: FREE_LINES.enough, mood: 'pleased' };
+      if (today.some((l) => l.id === 'skip')) return { line: FREE_LINES.skip, mood: 'suspicious' };
+      return { line: CAT_LINES.result, mood: 'suspicious' };
+    }
+    default:
+      return { line: '', mood: 'suspicious' };
+  }
+}
+
+function renderTags() {
+  const tags = $('tags');
+  tags.replaceChildren();
+  const v = state.currentVerdict;
+  if (state.phase !== 'verdict' || !v) return;
+  if (v.rememberedDay) tags.appendChild(el('span', 'tag tag-memory', `Remembers ${v.rememberedDay}`));
+  if (v.offline) tags.appendChild(el('span', 'tag tag-offline', 'Offline cat'));
+}
+
+function title(text) {
+  const h = el('h2', 'title', text);
+  h.tabIndex = -1;
+  h.dataset.title = '';
+  return h;
+}
+
+function choiceButton(item, { selected, disabled, note, onClick }) {
+  const b = el('button', 'choice');
+  b.type = 'button';
+  b.dataset.key = `choice-${item.id}`;
+  b.setAttribute('aria-pressed', selected ? 'true' : 'false');
+  b.disabled = disabled;
+  const name = el('span', 'choice-name');
+  name.appendChild(el('span', '', item.label));
+  name.appendChild(el('span', 'choice-note', note));
+  b.appendChild(name);
+  b.appendChild(coins(item.coins));
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+// Meal
+function renderMeal(content) {
+  content.appendChild(title(`${DAYS[state.dayIndex]}: time to eat`));
+  const list = el('div', 'choices');
+  for (const meal of MEALS) {
+    const affordable = canAfford(state.money, meal);
+    list.appendChild(choiceButton(meal, {
+      selected: ui.mealId === meal.id,
+      disabled: !affordable,
+      note: affordable ? meal.note : "Can't afford",
+      onClick: () => { ui.mealId = meal.id; render(); }
+    }));
+  }
+  content.appendChild(list);
+
+  const label = ui.mealId === 'skip' ? 'Skip the meal' : 'Eat';
+  const eat = button('btn-main', label, eatMeal, 'eat');
+  eat.dataset.primary = '';
+  eat.disabled = !ui.mealId;
+  content.appendChild(eat);
+}
+
+function eatMeal() {
+  const meal = findMeal(ui.mealId);
+  if (!meal || !canAfford(state.money, meal)) return;
+  state = { ...applyChoice(state, meal), phase: 'event', selectedChoiceId: null };
+  ui.mealId = null;
+  ui.prevDanger = [false, false, false];
+  render();
+}
+
+// Event, preview and argue
+function renderEvent(content) {
+  const event = eventFor(state.dayIndex);
+  const waiting = state.phase === 'waiting';
+  content.appendChild(title(event.title));
+  content.appendChild(el('p', '', event.text));
+
+  const list = el('div', 'choices');
+  for (const choice of event.choices) {
+    const locked = state.lockedChoiceIds.includes(choice.id);
+    const affordable = canAfford(state.money, choice);
+    let note = choice.note;
+    if (!affordable) note = "Can't afford";
+    if (locked) note = 'She said no';
+    list.appendChild(choiceButton(choice, {
+      selected: state.selectedChoiceId === choice.id,
+      disabled: waiting || locked || !affordable,
+      note,
+      onClick: () => selectChoice(choice.id)
+    }));
+  }
+  content.appendChild(list);
+
+  const choice = state.selectedChoiceId ? findChoice(state.dayIndex, state.selectedChoiceId) : null;
+  if (!choice) {
+    ui.prevDanger = [false, false, false];
+    return;
+  }
+
+  content.appendChild(renderPreview(choice));
+
+  if (choice.price === 0) {
+    const isEnough = choice.id === 'enough';
+    const confirm = button(isEnough ? 'btn-main btn-enough' : 'btn-main', isEnough ? 'Enough' : 'Confirm',
+      () => takeChoice(choice), 'confirm');
+    confirm.dataset.primary = '';
+    content.appendChild(confirm);
+  } else if (choice.id === 'club' && !ui.argueOpen) {
+    const enough = findChoice(state.dayIndex, 'enough');
+    const big = button('btn-main btn-enough', 'Enough', () => takeChoice(enough), 'enough-big');
+    big.dataset.primary = '';
+    content.appendChild(big);
+    content.appendChild(button('btn-text', 'Argue to join anyway', () => {
+      ui.argueOpen = true; render(); $('reason-input')?.focus();
+    }, 'argue-anyway'));
+  } else {
+    content.appendChild(renderReasonForm(waiting));
+  }
+
+  const change = button('btn-text', 'Change my mind', () => {
+    state = { ...state, selectedChoiceId: null };
+    ui.draftReason = ''; ui.argueOpen = false;
+    render();
+  }, 'change');
+  change.disabled = waiting;
+  content.appendChild(change);
+}
+
+function selectChoice(id) {
+  if (state.phase !== 'event') return;
+  if (state.selectedChoiceId !== id) { ui.draftReason = ''; ui.argueOpen = false; }
+  state = { ...state, selectedChoiceId: id };
+  render();
+}
+
+function renderPreview(choice) {
+  const wrap = el('div', 'whatif');
+  wrap.appendChild(el('p', 'whatif-label', 'What if?'));
+  const days = el('div', 'days');
+  const boxes = previewWeek(state, choice);
+  boxes.forEach((box, i) => {
+    const node = el('div', 'day-box');
+    const name = el('span', 'day-name');
+    if (box.done) {
+      node.classList.add('is-done');
+      name.appendChild(document.createTextNode(box.day.slice(0, 3)));
+      node.appendChild(name);
+      node.appendChild(el('span', '', 'Done'));
+    } else {
+      if (box.danger) {
+        node.classList.add('is-danger');
+        name.appendChild(pixelSvg(WARN_ROWS, { X: 'warn-px' }, 'warn'));
+        if (!ui.prevDanger[i]) node.classList.add('shake');
+      }
+      name.appendChild(document.createTextNode(box.day.slice(0, 3)));
+      node.appendChild(name);
+      node.appendChild(miniBar('fill-money', box.broke ? 0 : fraction(box.money, LIMITS.moneyFull), 'Money'));
+      node.appendChild(miniBar('fill-energy', box.collapse ? 0 : fraction(box.energy, LIMITS.energyMax), 'Energy'));
+      const words = [];
+      if (box.broke) words.push('Broke');
+      if (box.collapse) words.push('Collapse');
+      if (words.length) node.appendChild(el('span', '', words.join(', ')));
+      node.setAttribute('aria-label', `${box.day}: ${words.length ? words.join(' and ') : 'safe'}`);
+    }
+    ui.prevDanger[i] = !box.done && box.danger;
+    days.appendChild(node);
+  });
+  wrap.appendChild(days);
+  const thursdayAhead = state.dayIndex < DAYS.indexOf('Thursday');
+  const fridayAhead = state.dayIndex < DAYS.length - 1;
+  if (thursdayAhead) wrap.appendChild(el('p', 'muted', 'Assumes cheap meals and a shared birthday gift.'));
+  else if (fridayAhead) wrap.appendChild(el('p', 'muted', 'Assumes a cheap meal on the days ahead.'));
+  return wrap;
+}
+
+function miniBar(fillClass, f, name) {
+  const bar = el('div', 'mini-bar');
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', `${name}, ${f === 0 ? 'empty' : levelWord(f)}`);
+  const fill = el('div', `mini-fill ${fillClass}`);
+  fill.style.transform = `scaleX(${f})`;
+  bar.appendChild(fill);
+  return bar;
+}
+
+function renderReasonForm(waiting) {
+  const form = el('form', 'reason');
+  form.noValidate = true;
+  const label = el('label', 'reason-label', 'Your reason');
+  label.htmlFor = 'reason-input';
+  const row = el('div', 'reason-row');
+  const input = el('input', 'reason-input');
+  input.id = 'reason-input';
+  input.type = 'text';
+  input.maxLength = LIMITS.reasonMax;
+  input.placeholder = 'Convince her...';
+  input.autocomplete = 'off';
+  input.value = ui.draftReason;
+  input.readOnly = waiting;
+  input.dataset.key = 'reason';
+  const argueBtn = el('button', 'btn-argue', waiting ? 'Hmm...' : 'Argue');
+  argueBtn.type = 'submit';
+  argueBtn.dataset.key = 'argue';
+  argueBtn.dataset.primary = '';
+  argueBtn.disabled = waiting || ui.draftReason.trim().length === 0;
+  input.addEventListener('input', () => {
+    ui.draftReason = input.value.slice(0, LIMITS.reasonMax);
+    argueBtn.disabled = ui.draftReason.trim().length === 0;
+  });
+  form.addEventListener('submit', (e) => { e.preventDefault(); argue(); });
+  row.append(input, argueBtn);
+  form.append(label, row);
+  return form;
+}
+
+async function argue() {
+  if (state.phase !== 'event') return;               // blocks double taps while waiting
+  const reason = ui.draftReason.trim().slice(0, LIMITS.reasonMax);
+  const choice = findChoice(state.dayIndex, state.selectedChoiceId);
+  if (!reason || !choice || choice.price === 0) return;
+
+  const cheaper = cheaperOption(state.dayIndex, choice);
+  const request = {
+    day: DAYS[state.dayIndex],
+    event: eventFor(state.dayIndex).title,
+    choice: choice.label,
+    price: choice.price,
+    money_left_after: state.money - choice.price,
+    cheaper_option: cheaper ? cheaper.label : null,
+    trust: state.trust,
+    reason,
+    history: state.history.map((h) => ({ day: h.day, choice: h.choice, reason: h.reason, verdict: h.verdict }))
+  };
+
+  state = { ...state, phase: 'waiting' };
+  render();
+
+  let answer;
+  try {
+    answer = await askCat(request);
+  } catch {
+    answer = fallbackVerdict(choice.price);
+  }
+
+  const verdict = answer.offline ? answer : finalVerdict(answer, {
+    price: choice.price,
+    hasCheaper: Boolean(cheaper),
+    trust: state.trust,
+    historyDays: state.history.map((h) => h.day)
+  });
+
+  const trustBefore = state.trust;
+  const trust = verdict.offline ? trustBefore : trustAfter(trustBefore, verdict.reasonQuality);
+  state = {
+    ...state,
+    phase: 'verdict',
+    trust,
+    currentVerdict: { ...verdict, reason, trustChange: Math.sign(trust - trustBefore) },
+    history: [...state.history, {
+      day: DAYS[state.dayIndex], choice: choice.label, reason,
+      verdict: verdict.verdict, reasonQuality: verdict.reasonQuality
+    }]
+  };
+  render();
+}
+
+// Verdict
+function renderVerdict(content) {
+  const v = state.currentVerdict;
+  const choice = findChoice(state.dayIndex, state.selectedChoiceId);
+  content.appendChild(title(`${choice.label}: her verdict`));
+  content.appendChild(el('p', 'stamp', STAMP[v.verdict]));
+  content.appendChild(el('p', 'muted', 'You said:'));
+  content.appendChild(el('p', 'said', `"${v.reason}"`));
+
+  let trustLine = "Her trust in you didn't change.";
+  if (v.trustChange > 0) trustLine = 'Her trust in you went up.';
+  if (v.trustChange < 0) trustLine = 'Her trust in you went down.';
+  content.appendChild(el('p', '', trustLine));
+
+  if (v.verdict === 'approve') {
+    const pay = button('btn-main', choice.payLabel, () => takeChoice(choice), 'pay');
+    pay.dataset.primary = '';
+    content.appendChild(pay);
+  } else if (v.verdict === 'bargain') {
+    const cheaper = cheaperOption(state.dayIndex, choice);
+    const take = button('btn-main', cheaper.bargainLabel,
+      () => takeChoice(cheaper), 'take-cheaper');
+    take.dataset.primary = '';
+    content.appendChild(take);
+    content.appendChild(button('btn-text', 'No deal, pick something else', () => lockAndReturn(choice), 'no-deal'));
+  } else {
+    const back = button('btn-main', 'Pick something else', () => lockAndReturn(choice), 'pick-else');
+    back.dataset.primary = '';
+    content.appendChild(back);
+  }
+}
+
+function lockAndReturn(choice) {
+  state = {
+    ...state,
+    phase: 'event',
+    selectedChoiceId: null,
+    currentVerdict: null,
+    lockedChoiceIds: [...state.lockedChoiceIds, choice.id]
+  };
+  ui.draftReason = ''; ui.argueOpen = false;
+  render();
+}
+
+// Applies the event choice, ends the day and shows the result.
+function takeChoice(choice) {
+  if (!['event', 'verdict'].includes(state.phase)) return;
+  if (!canAfford(state.money, choice)) return;
+  const { state: ended, outcome } = endDay(applyChoice(state, choice));
+  state = { ...ended, phase: 'result', outcome, currentVerdict: null };
+  ui.draftReason = ''; ui.argueOpen = false;
+  render();
+}
+
+function todayLines() {
+  const day = DAYS[state.dayIndex];
+  return state.ledger.filter((l) => l.day === day);
+}
+
+const ALL_ITEMS = [...MEALS, ...DAYS.flatMap((_, i) => eventFor(i).choices)];
+
+function renderResult(content) {
+  content.appendChild(title(`End of ${DAYS[state.dayIndex]}`));
+  const lines = el('ul', 'lines');
+  for (const l of todayLines()) {
+    const li = el('li', 'line');
+    const left = el('span', 'choice-name');
+    left.appendChild(el('span', '', l.label));
+    let effect = '';
+    if (l.energy > 0) effect = 'Energy up';
+    if (l.energy < 0) effect = 'Tiring';
+    if (effect) left.appendChild(el('span', 'muted', effect));
+    li.appendChild(left);
+    const item = ALL_ITEMS.find((x) => x.id === l.id);
+    if (item) li.appendChild(coins(item.coins));
+    lines.appendChild(li);
+  }
+  content.appendChild(lines);
+
+  let label = 'Next day';
+  if (state.outcome === 'won') label = 'See your receipt';
+  if (state.outcome === 'lost') label = 'Continue';
+  if (state.outcome === 'lost') content.appendChild(el('p', '', 'Your energy is empty.'));
+  const next = button('btn-main', label, nextFromResult, 'next');
+  next.dataset.primary = '';
+  content.appendChild(next);
+}
+
+function nextFromResult() {
+  if (state.phase !== 'result') return;
+  if (state.outcome === 'won') state = { ...state, phase: 'won' };
+  else if (state.outcome === 'lost') state = { ...state, phase: 'lost' };
+  else { state = startNextDay(state); ui = freshUi(); }
+  render();
+}
+
+// ---------- End screens ----------
+
+function renderWon() {
+  $('won-cat').replaceChildren(drawCat('pleased', 150));
+  const total = score(state);
+  const rank = rankFor(total);
+  const receipt = $('receipt');
+  receipt.replaceChildren();
+
+  const moneySection = el('div', 'receipt-section');
+  moneySection.appendChild(el('p', 'muted', 'Money left'));
+  moneySection.appendChild(el('p', 'rank', moneyWords(state.money)));
+  receipt.appendChild(moneySection);
+
+  const daysSection = el('div', 'receipt-section');
+  for (const d of spendingByDay(state)) {
+    const row = el('div', 'line');
+    const left = el('span', 'receipt-day');
+    left.appendChild(el('span', '', d.day));
+    left.appendChild(el('span', 'muted', d.labels.join(', ')));
+    row.appendChild(left);
+    row.appendChild(coins(d.coins));
+    daysSection.appendChild(row);
+  }
+  receipt.appendChild(daysSection);
+
+  const rankSection = el('div', 'receipt-section');
+  rankSection.appendChild(paws(rank.paws));
+  rankSection.appendChild(el('p', 'rank', rank.rank));
+  receipt.appendChild(rankSection);
+
+  const worst = worstExcuse(state.history);
+  if (worst) {
+    const worstSection = el('div', 'receipt-section');
+    worstSection.appendChild(el('p', 'muted', `Worst excuse, ${worst.day}`));
+    worstSection.appendChild(el('p', 'said', `"${worst.reason}"`));
+    receipt.appendChild(worstSection);
+  }
+}
+
+function renderLost() {
+  $('lost-cat').replaceChildren(drawCat('suspicious', 150));
+  const drain = biggestDrain(state);
+  $('drain').textContent = drain
+    ? (drain.label === findMeal('skip').label
+      ? `Skipping a meal on ${drain.day}. You were running on nothing.`
+      : `${drain.label} on ${drain.day}.`)
+    : 'Long days with too little food.';
+}
+
+// ---------- Wiring ----------
+
+function restart() {
+  state = newRun();
+  ui = freshUi();
+  render();
+}
+
+$('start-btn').addEventListener('click', () => {
+  state = { ...newRun(), phase: 'meal' };
+  ui = freshUi();
+  render();
+});
+$('again-btn').addEventListener('click', restart);
+$('retry-btn').addEventListener('click', restart);
+
+render();

@@ -11,7 +11,9 @@ export const LIMITS = {
   trustMax: 100,
   moneyFull: 35,      // money meter is full at this amount
   dailyDrain: 20,     // energy lost at the end of every day
-  reasonMax: 200
+  reasonMax: 200,
+  energyLowBelow: 30, // energy meter turns orange below this
+  trustLowBelow: 40   // trust meter turns red below this
 };
 
 export const TRUST = {
@@ -39,8 +41,8 @@ export const EVENTS = [
     text: 'Class starts very soon.',
     catLine: 'Overslept again? Choose carefully.',
     choices: [
-      { id: 'grab', label: 'Grab', price: 14, energy: 0, points: 20, coins: 3, cheaperId: 'bus', note: 'Fast and comfy' },
-      { id: 'bus', label: 'Bus', price: 3, energy: -15, points: 20, coins: 1, cheaperId: null, note: 'Tiring' },
+      { id: 'grab', label: 'Grab', price: 14, energy: 0, points: 20, coins: 3, cheaperId: 'bus', note: 'Fast and comfy', payLabel: 'Pay for the Grab' },
+      { id: 'bus', label: 'Bus', price: 3, energy: -15, points: 20, coins: 1, cheaperId: null, note: 'Tiring', payLabel: 'Pay for the bus', bargainLabel: 'Take the bus' },
       { id: 'miss', label: 'Miss class', price: 0, energy: 0, points: 0, coins: 0, cheaperId: null, note: 'No class today' }
     ]
   },
@@ -50,8 +52,8 @@ export const EVENTS = [
     text: 'Everyone is chipping in for presents.',
     catLine: 'A birthday. Of course it is.',
     choices: [
-      { id: 'fullGift', label: 'Full gift', price: 20, energy: 0, points: 30, coins: 4, cheaperId: 'sharedGift', note: 'All from you' },
-      { id: 'sharedGift', label: 'Share a gift', price: 10, energy: 0, points: 20, coins: 2, cheaperId: null, note: 'Split with friends' },
+      { id: 'fullGift', label: 'Full gift', price: 20, energy: 0, points: 30, coins: 4, cheaperId: 'sharedGift', note: 'All from you', payLabel: 'Buy the full gift' },
+      { id: 'sharedGift', label: 'Share a gift', price: 10, energy: 0, points: 20, coins: 2, cheaperId: null, note: 'Split with friends', payLabel: 'Chip in for the gift', bargainLabel: 'Share a gift' },
       { id: 'skipGift', label: 'Skip it', price: 0, energy: 0, points: 0, coins: 0, cheaperId: null, note: 'No gift' }
     ]
   },
@@ -61,7 +63,7 @@ export const EVENTS = [
     text: 'Your club is going out after class.',
     catLine: 'One more night out. Are you sure?',
     choices: [
-      { id: 'club', label: 'Join', price: 6, energy: -15, points: 20, coins: 1, cheaperId: null, note: 'Tiring' },
+      { id: 'club', label: 'Join', price: 6, energy: -15, points: 20, coins: 1, cheaperId: null, note: 'Tiring', payLabel: 'Pay to join' },
       { id: 'enough', label: 'Say "Enough"', price: 0, energy: 0, points: 10, coins: 0, cheaperId: null, note: 'Rest tonight' }
     ]
   }
@@ -82,13 +84,10 @@ export const CANNED = {
 };
 
 export const CAT_LINES = {
-  start: 'Three days. Convince me.',
   meal: 'Food first. What are you eating today?',
   paidPrompt: (label) => `${label}? Explain yourself.`,
   waiting: 'Hmm...',
-  result: 'That was the day. Rest up.',
-  receipt: 'You made it. I am almost impressed.',
-  collapse: 'You ran out of energy. Rest, then try again.'
+  result: 'That was the day. Rest up.'
 };
 
 export const STAMP = { approve: 'Approved', bargain: 'Bargain', refuse: 'Refused' };
