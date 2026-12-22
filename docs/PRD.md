@@ -134,7 +134,7 @@ We are not adding analytics to measure these.
 
 - [ ] Every journey in section 4 works on the live link
 - [ ] No visible button does nothing
-- [ ] No numbers in the game interface (D7)
+- [ ] Numbers show only in the top bar; the cat's replies contain no digits (D22)
 - [ ] No API key in the repo or browser
 - [ ] `SHORTCUTS.md` is up to date
 - [ ] README names the AI used in the game and to build it
@@ -178,3 +178,8 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D19 | 6:30 PM | Replaces D15. If there is no valid reply after 2 seconds, or the first call fails sooner, send one identical backup request; use the first valid reply and cancel the other. Two calls at most, 5.5-second total kept. Log only the failure type and Google's status code | About 1 in 8 calls hit the 5.5-second limit |
 | D20 | 6:25 PM | Correction, no decision change: D19 was made at 6:25 PM (commit time), not 6:30 PM | Append-only log; the wrong row stays |
 | D21 | 6:29 PM | Replaces D19. If `gemini-3.5-flash-lite` has no valid reply after 1.5 seconds, or fails sooner with 429, 500, 503 or an unusable reply, send the same request to `GEMINI_BACKUP_MODEL` (default `gemini-3.1-flash-lite`). First valid reply wins, the other is cancelled, two calls at most. Total limit raised to 7.5 seconds on the server and 8 seconds in the browser | The live site still stalled with retries on the same model |
+| D22 | 6:45 PM | Replaces D7. The top bar shows money as RM, energy and trust as numbers. Everything else keeps bars, coins and words. The cat's replies still contain no digits: a reply with a digit gets the canned line | Owner's new UI. Players asked for exact amounts |
+| D23 | 6:45 PM | New pixel style from the owner's UI pack: Jersey 15 and Pixelify Sans fonts, pixel frames, background images for each screen | Owner's design decision |
+| D24 | 6:45 PM | Two cats, black and ginger, picked on the start screen and remembered in the browser. The cat is drawn from PNG images, five poses each | Owner's design decision |
+| D25 | 6:45 PM | Laptop layout: from 880 pixels wide the game sits in a framed window, cat on the left and choices on the right | Owner's design decision |
+| D26 | 6:45 PM | Music: one looping track, started by the Start button, played and paused with the spinning disc. The choice is remembered in the browser | Owner's design decision |

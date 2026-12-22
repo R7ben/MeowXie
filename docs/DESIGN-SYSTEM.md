@@ -3,7 +3,7 @@
 > ## Standing rule: never invent a value.
 > Every colour, size, font, space, shadow and duration must come from this file. **If it isn't here, stop and ask.** Don't pick "something close".
 
-**Second rule: no digits in the game interface.** Use bars, coins, words and paw prints. The only exception is text the player types.
+**Second rule: the cat's replies contain no digits** (D22). The top bar may show numbers; elsewhere use bars, coins, words and paw prints.
 
 ---
 
@@ -354,4 +354,4 @@ Use `transform` and `opacity` only, plus the colour change on hover. Under `pref
 - No other icon sets or fonts
 - No dark mode
 - No known cat characters or brand logos
-- No digits in the interface
+- No digits in the cat's replies

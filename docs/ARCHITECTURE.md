@@ -22,9 +22,9 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 
 | Part | Choice | Why |
 |---|---|---|
-| Interface | HTML, CSS, JavaScript modules | Buttons, text and one cat. No build step to break |
+| Interface | HTML, CSS, JavaScript modules | Buttons, text and a cat. No build step to break |
 | Libraries | None | DESIGN-SYSTEM.md covers the look; CSS covers the motion |
-| Fonts | Press Start 2P, VT323 from Google Fonts | Pixel look, one link tag |
+| Fonts | Jersey 15 and Pixelify Sans (bold) from Google Fonts (D23) | Pixel look, one link tag |
 | Hosting | Vercel | Serves the files and the function together |
 | Server | One serverless function, Node.js | Only needed to hide the key |
 | AI | Gemini API: `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup (D21) | Provider sits in one file, so it can be swapped |
@@ -44,8 +44,13 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 │   ├── data.js         Days, prices, points, canned lines
 │   ├── rules.js        Pure game maths
 │   ├── cat.js          Calls /api/cat, 8-second limit, fallback
-│   ├── sprite.js       Draws the cat for a mood
+│   ├── sprite.js       Picks the cat image for a pose; black or ginger cat
+│   ├── music.js        Music track and the spinning disc
 │   └── main.js         State, rendering, clicks
+├── assets/
+│   ├── bg-*.png        Backgrounds: day, night, win, lost
+│   ├── cats/           Black and ginger cat, five poses each (PNG)
+│   └── music/          cats-meow.mp3
 ├── api/
 │   └── cat.js          AI call, input check, output check
 ├── docs/               RULES, PRD, MEOWXIE, ARCHITECTURE, DESIGN-SYSTEM
@@ -171,7 +176,7 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 | Rate limit or quota reached | Offline cat | Covered by the backup model above. Then the fallback |
 | Key missing or wrong | Offline cat | Function returns 500 without details |
 | Player offline | Offline cat | Fetch error uses the fallback |
-| Google Fonts blocked | Plain monospace text | Font stack falls back |
+| Google Fonts blocked | Plain sans-serif text | Font stack falls back |
 | Double tap on Argue | One request | Button is disabled while waiting |
 | Page refreshed | Start screen | Accepted, see section 8 |
 
@@ -183,9 +188,10 @@ Fallback verdict: price of RM10 or less is approved, above that is bargained. Tr
 
 | Item | Limit |
 |---|---|
-| Our HTML, CSS and JavaScript together | 100 KB uncompressed |
+| Our HTML, CSS and JavaScript together | 100 KB uncompressed (about 63 KB now) |
 | Libraries | 0 |
-| Images | 0 files. The cat and coins are inline SVG |
+| Images | 14 PNG files, about 350 KB in all. Coins, icons and paws are inline SVG |
+| Music | One MP3, about 2.1 MB. Loaded only when it plays (`preload="none"`), after the Start tap |
 | Game usable on a normal phone connection | Under 2 seconds |
 | Response to a tap | Under 100 ms, except the AI |
 | AI reply | 7.5-second limit on the server, 8-second hard limit in the browser |

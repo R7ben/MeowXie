@@ -117,7 +117,7 @@ Fix or be ready to answer these.
 | One AI call per argument | "It's just a prompt" | Show memory, bargaining and code checks in the video |
 | Game money isn't real | "Does it solve the problem?" | It practises the pause before spending. Don't claim more |
 | Fixed events | "No replay value" | The arguments change each run |
-| Interface has no numbers | "How do I know what I can afford?" | Bars, coins, red days and "Can't afford" labels |
+| Numbers only in the top bar | "How do I know what I can afford?" | Money in RM in the top bar, plus coins, red days and "Can't afford" labels |
 | Skipping meals is a choice | "Is that a good message?" | It's never the best plan, and she never praises it |
 | AI could fail during judging | "It doesn't work" | Offline cat, plus the video |
 

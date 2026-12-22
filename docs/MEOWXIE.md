@@ -4,7 +4,7 @@
 
 This is the single source of truth for the build. If an older note, chat or PDF disagrees with it, follow this file. RULES.md, PRD.md, ARCHITECTURE.md and DESIGN-SYSTEM.md were added at 5:36 PM and win on their own topics, as listed in PRD.md.
 
-**Display rule (5:36 PM): the game shows no digits.** The numbers here are for the code only. On screen, use bars, coins, words and paw prints as set in DESIGN-SYSTEM.md. Where a sketch or line in sections 5, 10 or 18 shows an amount, use the DESIGN-SYSTEM.md version instead.
+**Display rule (D22, 6:45 PM):** the top bar shows money, energy and trust as numbers. Everywhere else, use bars, coins, words and paw prints as set in DESIGN-SYSTEM.md. The cat's replies never contain digits.
 
 **Contents:** 1 Summary · 2 Problem · 3 Core loop · 4 User flow · 5 Screens · 6 Rules · 7 Events · 8 What-if preview · 9 AI cat · 10 Words and tone · 11 Look and feel · 12 Tech · 13 Build order · 14 Tests · 15 Requirements · 16 Rubric · 17 hack.md check · 18 Video · 19 Devpost text · 20 Judge questions · 21 Risks · 22 Open items
 

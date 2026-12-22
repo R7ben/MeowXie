@@ -18,13 +18,19 @@ To run with the AI, use the Vercel CLI (`vercel dev`) with `GEMINI_API_KEY` set 
 
 - The full game loop works: three days, meals, events, what-if preview, arguing, verdicts, Friday receipt and collapse.
 - Meowxie's verdicts come from the Gemini API through one serverless function, `api/cat.js` (main model `gemini-3.5-flash-lite`, backup `gemini-3.1-flash-lite`; set with `GEMINI_MODEL` and `GEMINI_BACKUP_MODEL`). Plain code checks every verdict and controls all money, energy and score.
-- If the AI fails or takes over six seconds, a clearly labelled "Offline cat" answers. See `SHORTCUTS.md`.
+- If the AI fails or takes over eight seconds, a clearly labelled "Offline cat" answers. See `SHORTCUTS.md`.
 
 ## Built with
 
 - HTML, CSS and plain JavaScript modules. No libraries, no build step.
-- Fonts: Press Start 2P and VT323, from Google Fonts.
+- Fonts: Jersey 15 and Pixelify Sans, from Google Fonts (SIL Open Font License).
 - AI in the game: Google Gemini API (`generateContent`, structured JSON output).
 - AI tools used to build it: Claude (Claude Code).
+
+## Credits
+
+- Music: "Cats Meow" by sweetfinger, from Pixabay (Pixabay Content License).
+- Fonts: Jersey 15 and Pixelify Sans, Google Fonts, SIL Open Font License.
+- Art: the cat images and backgrounds in `assets/` were made with AI image tools.
 
 Planning docs are in `docs/`.
