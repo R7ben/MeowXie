@@ -7,10 +7,11 @@ import {
 import {
   newRun, eventFor, findChoice, findMeal, cheaperOption, canAfford, applyChoice,
   endDay, startNextDay, previewWeek, trustAfter, fallbackVerdict, finalVerdict,
-  score, rankFor, moneyWords, spendingByDay, biggestDrain, worstExcuse
+  score, rankFor, moneyWords, spendingByDay, worstExcuse
 } from './rules.js';
 import { askCat } from './cat.js';
-import { drawCat } from './sprite.js';
+import { drawCat, currentCat, setCat } from './sprite.js';
+import { startMusic } from './music.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -163,29 +164,11 @@ function render() {
 }
 
 function renderStart() {
-  fitStartCat();
-  const scene = $('start-scene');
-  if (!scene.querySelector('.skyline')) {
-    scene.prepend(document.querySelector('#screen-day .skyline').cloneNode(true));
-  }
+  $('start-cat').replaceChildren(drawCat('suspicious'));
+  document.querySelectorAll('.pick').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.cat === currentCat()));
+  });
 }
-
-// 270px cat on tall screens; 150px when the big cat would push Start below the fold.
-function fitStartCat() {
-  const holder = $('start-cat');
-  holder.replaceChildren(drawCat('suspicious', 270));
-  if (document.documentElement.scrollHeight > window.innerHeight) {
-    holder.replaceChildren(drawCat('suspicious', 150));
-  }
-}
-
-window.addEventListener('resize', () => {
-  if (state.phase === 'start') fitStartCat();
-});
-// Web fonts can change the height after the first draw, so measure again.
-document.fonts?.ready.then(() => {
-  if (state.phase === 'start') fitStartCat();
-});
 
 // ---------- Day screen ----------
 
@@ -198,7 +181,7 @@ function renderDay() {
   renderMeters();
 
   const { line, mood } = catSays();
-  $('day-cat').replaceChildren(drawCat(mood, 130));
+  $('day-cat').replaceChildren(drawCat(mood));
   $('bubble').textContent = line;
   renderTags();
 
@@ -210,20 +193,23 @@ function renderDay() {
   else if (state.phase === 'result') renderResult(content);
 }
 
-function setMeter(id, value, full, lowBelow) {
-  const meter = $(id);
-  const f = fraction(value, full);
-  const fill = meter.querySelector('.bar-fill');
-  fill.style.transform = `scaleX(${f})`;
-  if (lowBelow !== undefined) fill.classList.toggle('is-low', value < lowBelow);
-  const name = meter.querySelector('.meter-label').textContent;
-  meter.querySelector('.bar').setAttribute('aria-label', `${name}, ${levelWord(f)}`);
+function setStat(id, name, text, low) {
+  const stat = $(id);
+  const value = stat.querySelector('.stat-value');
+  if (value.textContent && value.textContent !== text) {
+    stat.classList.remove('bump');
+    void stat.offsetWidth;             // restarts the animation
+    stat.classList.add('bump');
+  }
+  value.textContent = text;
+  stat.classList.toggle('is-low', low);
+  stat.setAttribute('aria-label', `${name}: ${text}${low ? ', low' : ''}`);
 }
 
 function renderMeters() {
-  setMeter('meter-money', state.money, LIMITS.moneyFull);
-  setMeter('meter-energy', state.energy, LIMITS.energyMax, LIMITS.energyLowBelow);
-  setMeter('meter-trust', state.trust, LIMITS.trustMax, LIMITS.trustLowBelow);
+  setStat('meter-money', 'Money', `RM${state.money}`, state.money < 5);
+  setStat('meter-energy', 'Energy', String(Math.max(0, state.energy)), state.energy < LIMITS.energyLowBelow);
+  setStat('meter-trust', 'Trust', String(state.trust), state.trust < LIMITS.trustLowBelow);
 }
 
 function catSays() {
@@ -397,15 +383,26 @@ function selectChoice(id) {
 function renderPreview(choice) {
   const wrap = el('div', 'whatif');
   wrap.appendChild(el('p', 'whatif-label', 'What if?'));
-  const days = el('div', 'days');
-  const boxes = previewWeek(state, choice);
+
+  // Friday compares the two choices. Other days show the week ahead.
+  const last = DAYS.length - 1;
+  const stop = eventFor(state.dayIndex).choices.find((c) => c.bigButton);
+  const boxes = state.dayIndex === last && stop
+    ? [
+        { ...previewWeek(state, choice)[last], label: 'If you join', look: 'is-join' },
+        { ...previewWeek(state, stop)[last], label: 'If you stop', look: 'is-stop' }
+      ]
+    : previewWeek(state, choice).map((b) => ({ ...b, label: b.day.slice(0, 3) }));
+
+  const days = el('div', boxes.length === 2 ? 'days is-two' : 'days');
   boxes.forEach((box, i) => {
     const node = el('div', 'day-box');
+    if (box.look) node.classList.add(box.look);
     const name = el('span', 'day-name');
+    name.appendChild(el('span', '', box.label));
+    node.appendChild(name);
     if (box.done) {
       node.classList.add('is-done');
-      name.appendChild(document.createTextNode(box.day.slice(0, 3)));
-      node.appendChild(name);
       node.appendChild(el('span', '', 'Done'));
     } else {
       if (box.danger) {
@@ -413,35 +410,35 @@ function renderPreview(choice) {
         name.appendChild(pixelSvg(WARN_ROWS, { X: 'warn-px' }, 'warn'));
         if (!ui.prevDanger[i]) node.classList.add('shake');
       }
-      name.appendChild(document.createTextNode(box.day.slice(0, 3)));
-      node.appendChild(name);
       node.appendChild(miniBar('fill-money', box.broke ? 0 : fraction(box.money, LIMITS.moneyFull), 'Money'));
       node.appendChild(miniBar('fill-energy', box.collapse ? 0 : fraction(box.energy, LIMITS.energyMax), 'Energy'));
       const words = [];
       if (box.broke) words.push('Broke');
       if (box.collapse) words.push('Collapse');
-      if (words.length) node.appendChild(el('span', '', words.join(', ')));
-      node.setAttribute('aria-label', `${box.day}: ${words.length ? words.join(' and ') : 'safe'}`);
+      node.appendChild(el('span', words.length ? '' : 'safe-word', words.length ? words.join(', ') : 'Safe'));
     }
     ui.prevDanger[i] = !box.done && box.danger;
     days.appendChild(node);
   });
   wrap.appendChild(days);
   const thursdayAhead = state.dayIndex < DAYS.indexOf('Thursday');
-  const fridayAhead = state.dayIndex < DAYS.length - 1;
+  const fridayAhead = state.dayIndex < last;
   if (thursdayAhead) wrap.appendChild(el('p', 'muted', 'Assumes cheap meals and a shared birthday gift.'));
   else if (fridayAhead) wrap.appendChild(el('p', 'muted', 'Assumes a cheap meal on the days ahead.'));
   return wrap;
 }
 
 function miniBar(fillClass, f, name) {
+  const row = el('div', 'mini');
+  row.appendChild(el('span', 'mini-name', name));
   const bar = el('div', 'mini-bar');
   bar.setAttribute('role', 'img');
-  bar.setAttribute('aria-label', `${name}, ${f === 0 ? 'empty' : levelWord(f)}`);
+  bar.setAttribute('aria-label', f === 0 ? 'empty' : levelWord(f));
   const fill = el('div', `mini-fill ${fillClass}`);
   fill.style.transform = `scaleX(${f})`;
   bar.appendChild(fill);
-  return bar;
+  row.appendChild(bar);
+  return row;
 }
 
 function renderReasonForm(waiting) {
@@ -530,9 +527,11 @@ function renderVerdict(content) {
   const v = state.currentVerdict;
   const choice = findChoice(state.dayIndex, state.selectedChoiceId);
   content.appendChild(title(`${choice.label}: her verdict`));
-  content.appendChild(el('p', 'stamp', STAMP[v.verdict]));
-  content.appendChild(el('p', 'muted', 'You said:'));
-  content.appendChild(el('p', 'said', `"${v.reason}"`));
+  content.appendChild(el('p', `stamp stamp-${v.verdict}`, STAMP[v.verdict]));
+  const card = el('div', 'quote-card');
+  card.appendChild(el('p', 'muted', 'You said:'));
+  card.appendChild(el('p', 'said', `"${v.reason}"`));
+  content.appendChild(card);
 
   let trustLine = "Her trust in you didn't change.";
   if (v.trustChange > 0) trustLine = 'Her trust in you went up.';
@@ -540,16 +539,16 @@ function renderVerdict(content) {
   content.appendChild(el('p', '', trustLine));
 
   if (v.verdict === 'approve') {
-    const pay = button('btn-main', choice.payLabel, () => takeChoice(choice), 'pay');
+    const pay = button('btn-main is-deal', choice.payLabel, () => takeChoice(choice), 'pay');
     pay.dataset.primary = '';
     content.appendChild(pay);
   } else if (v.verdict === 'bargain') {
     const cheaper = cheaperOption(state.dayIndex, choice);
-    const take = button('btn-main', cheaper.bargainLabel,
+    const take = button('btn-main is-deal', cheaper.bargainLabel,
       () => takeChoice(cheaper), 'take-cheaper');
     take.dataset.primary = '';
     content.appendChild(take);
-    content.appendChild(button('btn-text', 'No deal, pick something else', () => lockAndReturn(choice), 'no-deal'));
+    content.appendChild(button('btn-text is-no', 'No deal, pick something else', () => lockAndReturn(choice), 'no-deal'));
   } else {
     const back = button('btn-main', 'Pick something else', () => lockAndReturn(choice), 'pick-else');
     back.dataset.primary = '';
@@ -623,52 +622,70 @@ function nextFromResult() {
 
 // ---------- End screens ----------
 
+const CROWN_ROWS = [
+  'KK...KK...KK',
+  'KGK.KGGK.KGK',
+  'KGGKGGGGKGGK',
+  'KGGGGGGGGGGK',
+  'KGGGGGGGGGGK',
+  'KGRGGBBGGRGK',
+  'KGGGGGGGGGGK',
+  'KKKKKKKKKKKK'
+];
+
 function renderWon() {
-  $('won-cat').replaceChildren(drawCat('pleased', 150));
-  const total = score(state);
-  const rank = rankFor(total);
+  $('won-cat').replaceChildren(drawCat('victory'));
+  const rank = rankFor(score(state));
   const receipt = $('receipt');
   receipt.replaceChildren();
 
-  const moneySection = el('div', 'receipt-section');
-  moneySection.appendChild(el('p', 'muted', 'Money left'));
-  moneySection.appendChild(el('p', 'rank', moneyWords(state.money)));
-  receipt.appendChild(moneySection);
-
-  const daysSection = el('div', 'receipt-section');
+  const spent = el('div', 'receipt-section');
+  const left = el('p', 'money-left', 'Money left:');
+  left.appendChild(pixelSvg(COIN_ROWS, { K: 'coin-edge', C: 'coin-face', S: 'coin-shine' }, 'coin'));
+  left.appendChild(document.createTextNode(moneyWords(state.money)));
+  spent.appendChild(left);
   for (const d of spendingByDay(state)) {
     const row = el('div', 'line');
-    const left = el('span', 'receipt-day');
-    left.appendChild(el('span', '', d.day));
-    left.appendChild(el('span', 'muted', d.labels.join(', ')));
-    row.appendChild(left);
+    row.appendChild(el('span', '', `${d.day.slice(0, 3)}: ${d.labels.join(', ')}`));
     row.appendChild(coins(d.coins));
-    daysSection.appendChild(row);
+    spent.appendChild(row);
   }
-  receipt.appendChild(daysSection);
+  receipt.appendChild(spent);
 
-  const rankSection = el('div', 'receipt-section');
-  rankSection.appendChild(paws(rank.paws));
-  rankSection.appendChild(el('p', 'rank', rank.rank));
-  receipt.appendChild(rankSection);
-
+  const result = el('div', 'receipt-section');
+  result.appendChild(el('h2', 'receipt-title', 'Result'));
+  const row = el('div', 'rank-row');
+  const crown = pixelSvg(CROWN_ROWS, { K: 'coin-edge', G: 'coin-face', R: 'gem-red', B: 'gem-blue' }, 'crown');
+  if (rank.paws === 3) row.appendChild(crown);
+  const words = el('div');
+  words.appendChild(el('p', 'rank', rank.rank));
+  words.appendChild(paws(rank.paws));
+  row.appendChild(words);
+  result.appendChild(row);
   const worst = worstExcuse(state.history);
   if (worst) {
-    const worstSection = el('div', 'receipt-section');
-    worstSection.appendChild(el('p', 'muted', `Worst excuse, ${worst.day}`));
-    worstSection.appendChild(el('p', 'said', `"${worst.reason}"`));
-    receipt.appendChild(worstSection);
+    result.appendChild(el('p', 'muted', `Worst excuse, ${worst.day}:`));
+    result.appendChild(el('p', 'said', `"${worst.reason}"`));
   }
+  receipt.appendChild(result);
 }
 
 function renderLost() {
-  $('lost-cat').replaceChildren(drawCat('suspicious', 150));
-  const drain = biggestDrain(state);
-  $('drain').textContent = drain
-    ? (drain.label === findMeal('skip').label
-      ? `Skipping a meal on ${drain.day}. You were running on nothing.`
-      : `${drain.label} on ${drain.day}.`)
-    : 'Long days with too little food.';
+  $('lost-cat').replaceChildren(drawCat('collapse'));
+  $('lost-text').textContent = state.money > 0
+    ? 'You still had money. You had no energy left.'
+    : 'You had no money and no energy left.';
+  const list = $('drain');
+  list.replaceChildren();
+  const add = (label, words) => {
+    const row = el('div', 'line');
+    row.appendChild(el('span', '', label));
+    row.appendChild(el('span', '', words));
+    list.appendChild(row);
+  };
+  add('Long days', 'A lot');
+  const drains = state.ledger.filter((l) => l.id === 'skip' || (l.energy < 0 && l.id !== 'endOfDay'));
+  drains.forEach((l, i) => add(`${l.label}, ${l.day.slice(0, 3)}`, i === drains.length - 1 ? 'The last of it' : 'A bit'));
 }
 
 // ---------- Wiring ----------
@@ -679,7 +696,12 @@ function restart() {
   render();
 }
 
+document.querySelectorAll('.pick').forEach((b) => b.addEventListener('click', () => {
+  setCat(b.dataset.cat);
+  renderStart();
+}));
 $('start-btn').addEventListener('click', () => {
+  startMusic();
   state = { ...newRun(), phase: 'meal' };
   ui = freshUi();
   render();
