@@ -1,0 +1,202 @@
+// Pure game maths. No page access, no network calls.
+// Every function returns new values and never changes its inputs.
+
+import {
+  DAYS, START, LIMITS, TRUST, VERDICT_RULES, MEALS, EVENTS, CANNED,
+  RANKS, MONEY_WORDS, MAX_COINS, END_OF_DAY_LABEL
+} from './data.js';
+
+export function newRun() {
+  return {
+    phase: 'start',
+    dayIndex: 0,
+    money: START.money,
+    energy: START.energy,
+    trust: START.trust,
+    points: START.points,
+    selectedChoiceId: null,
+    lockedChoiceIds: [],
+    currentVerdict: null,
+    history: [],
+    ledger: []
+  };
+}
+
+export function eventFor(dayIndex) {
+  return EVENTS[dayIndex];
+}
+
+export function findChoice(dayIndex, id) {
+  return eventFor(dayIndex).choices.find((c) => c.id === id) || null;
+}
+
+export function findMeal(id) {
+  return MEALS.find((m) => m.id === id) || null;
+}
+
+export function cheaperOption(dayIndex, choice) {
+  return choice && choice.cheaperId ? findChoice(dayIndex, choice.cheaperId) : null;
+}
+
+export function canAfford(money, item) {
+  return item.price <= money;
+}
+
+function addEnergy(energy, change) {
+  return Math.min(LIMITS.energyMax, energy + change);
+}
+
+function clampTrust(trust) {
+  return Math.max(0, Math.min(LIMITS.trustMax, trust));
+}
+
+// Applies a meal or an event choice: money, energy, points and a ledger line.
+export function applyChoice(state, item) {
+  return {
+    ...state,
+    money: state.money - item.price,
+    energy: addEnergy(state.energy, item.energy),
+    points: state.points + item.points,
+    ledger: [...state.ledger, {
+      day: DAYS[state.dayIndex], id: item.id, label: item.label,
+      money: -item.price, energy: item.energy
+    }]
+  };
+}
+
+// Takes the daily energy and decides what happens next.
+export function endDay(state) {
+  const drained = {
+    ...state,
+    energy: state.energy - LIMITS.dailyDrain,
+    ledger: [...state.ledger, {
+      day: DAYS[state.dayIndex], id: 'endOfDay', label: END_OF_DAY_LABEL,
+      money: 0, energy: -LIMITS.dailyDrain
+    }]
+  };
+  let outcome = 'next';
+  if (drained.energy <= 0) outcome = 'lost';
+  else if (state.dayIndex === DAYS.length - 1) outcome = 'won';
+  return { state: drained, outcome };
+}
+
+export function startNextDay(state) {
+  return {
+    ...state,
+    phase: 'meal',
+    dayIndex: state.dayIndex + 1,
+    selectedChoiceId: null,
+    lockedChoiceIds: [],
+    currentVerdict: null
+  };
+}
+
+// What-if preview (MEOWXIE.md section 8). `state` already includes today's meal.
+// Returns one box per day: { day, done, money, energy, broke, collapse, danger }.
+export function previewWeek(state, choice) {
+  const cheap = findMeal('cheap');
+  const shared = findChoice(DAYS.indexOf('Thursday'), 'sharedGift');
+  const boxes = [];
+  let money = state.money;
+  let energy = state.energy;
+
+  for (let i = 0; i < DAYS.length; i++) {
+    if (i < state.dayIndex) {
+      boxes.push({ day: DAYS[i], done: true });
+      continue;
+    }
+    if (i === state.dayIndex) {
+      money -= choice.price;
+      energy = addEnergy(energy, choice.energy);
+    } else {
+      money -= cheap.price;
+      energy = addEnergy(energy, cheap.energy);
+      if (DAYS[i] === 'Thursday') money -= shared.price;
+    }
+    energy -= LIMITS.dailyDrain;
+    const broke = money < 0;
+    const collapse = energy <= 0;
+    boxes.push({ day: DAYS[i], done: false, money, energy, broke, collapse, danger: broke || collapse });
+  }
+  return boxes;
+}
+
+export function trustAfter(trust, reasonQuality) {
+  if (reasonQuality === 'good') return clampTrust(trust + TRUST.good);
+  if (reasonQuality === 'weak') return clampTrust(trust + TRUST.weak);
+  return trust;
+}
+
+// Offline cat (ARCHITECTURE.md section 6): approve at RM10 or less, bargain above.
+export function fallbackVerdict(price) {
+  const verdict = price <= VERDICT_RULES.offlineApproveAtOrBelow ? 'approve' : 'bargain';
+  return { verdict, reasonQuality: null, reply: CANNED[verdict], rememberedDay: null, offline: true };
+}
+
+// "Code has the final say" (MEOWXIE.md section 9).
+// ai: { verdict, reasonQuality, reply, rememberedDay }
+// ctx: { price, hasCheaper, trust, historyDays }
+export function finalVerdict(ai, ctx) {
+  const quality = ai.reasonQuality;
+  let verdict = ai.verdict;
+
+  if (ctx.price <= VERDICT_RULES.alwaysApproveAtOrBelow) {
+    verdict = 'approve';
+  } else if (quality === 'weak') {
+    verdict = ctx.hasCheaper ? (verdict === 'approve' ? 'bargain' : verdict) : 'refuse';
+  } else if (quality === 'good') {
+    if (ctx.trust >= TRUST.strictBelow && verdict === 'refuse') {
+      verdict = ctx.hasCheaper ? 'bargain' : 'approve';
+    }
+  }
+  if (verdict === 'bargain' && !ctx.hasCheaper) {
+    verdict = quality === 'good' ? 'approve' : 'refuse';
+  }
+
+  const rememberedDay = ctx.historyDays.includes(ai.rememberedDay) ? ai.rememberedDay : null;
+  const reply = verdict === ai.verdict ? ai.reply : CANNED[verdict];
+  return { verdict, reasonQuality: quality, reply, rememberedDay, offline: false };
+}
+
+export function score(state) {
+  return Math.max(0, state.money) + state.points;
+}
+
+export function rankFor(total) {
+  return RANKS.find((r) => total >= r.min);
+}
+
+export function moneyWords(money) {
+  return MONEY_WORDS.find((w) => money >= w.min).words;
+}
+
+// Coins spent per day for the receipt, capped at MAX_COINS.
+export function spendingByDay(state) {
+  const all = [...MEALS, ...EVENTS.flatMap((e) => e.choices)];
+  return DAYS.map((day) => {
+    const lines = state.ledger.filter((l) => l.day === day && l.id !== 'endOfDay');
+    const coins = lines.reduce((sum, l) => {
+      const item = all.find((x) => x.id === l.id);
+      return sum + (item ? item.coins : 0);
+    }, 0);
+    return { day, labels: lines.map((l) => l.label), coins: Math.min(MAX_COINS, coins) };
+  }).filter((d) => d.labels.length > 0);
+}
+
+// Biggest single energy cost; a skipped meal counts as a missed cheap meal.
+export function biggestDrain(state) {
+  const cheap = findMeal('cheap');
+  let worst = null;
+  for (const line of state.ledger) {
+    if (line.id === 'endOfDay') continue;
+    const cost = line.id === 'skip' ? cheap.energy : -line.energy;
+    if (cost > 0 && (!worst || cost >= worst.cost)) worst = { label: line.label, day: line.day, cost };
+  }
+  return worst;
+}
+
+export function worstExcuse(history) {
+  const weak = history.filter((h) => h.reasonQuality === 'weak');
+  if (weak.length === 0) return null;
+  return weak.find((h) => h.verdict === 'refuse') || weak[weak.length - 1];
+}
