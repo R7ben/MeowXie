@@ -2,13 +2,25 @@
 // Every function returns new values and never changes its inputs.
 
 import {
-  DAYS, START, LIMITS, TRUST, VERDICT_RULES, MEALS, EVENTS, CANNED,
+  WEEKDAYS, RUN_DAYS, SLOTS, START, LIMITS, TRUST, VERDICT_RULES, MEALS, EVENTS, CANNED,
   RANKS, MONEY_WORDS, MAX_COINS, END_OF_DAY_LABEL
 } from './data.js';
 
-export function newRun() {
+// The run's three day names, starting on a weekday index (0 is Sunday), wrapping after Saturday.
+export function runDays(startWeekday) {
+  return Array.from({ length: RUN_DAYS }, (_, i) => WEEKDAYS[(startWeekday + i) % WEEKDAYS.length]);
+}
+
+// "Survive till X": the day after the run's last day.
+export function tillDay(startWeekday) {
+  return WEEKDAYS[(startWeekday + RUN_DAYS) % WEEKDAYS.length];
+}
+
+export function newRun(startWeekday) {
   return {
     phase: 'start',
+    startWeekday,
+    days: runDays(startWeekday),
     dayIndex: 0,
     money: START.money,
     energy: START.energy,
@@ -22,20 +34,26 @@ export function newRun() {
   };
 }
 
-export function eventFor(dayIndex) {
-  return EVENTS[dayIndex];
+// Day N of the run uses slot N, with that weekday's words.
+export function eventFor(state, dayIndex) {
+  return EVENTS.find((e) => e.day === state.days[dayIndex] && e.slot === SLOTS[dayIndex]);
 }
 
-export function findChoice(dayIndex, id) {
-  return eventFor(dayIndex).choices.find((c) => c.id === id) || null;
+export function findChoice(state, dayIndex, id) {
+  return eventFor(state, dayIndex).choices.find((c) => c.id === id) || null;
+}
+
+// Any meal or event choice, by id.
+export function findItem(id) {
+  return MEALS.find((m) => m.id === id) || EVENTS.flatMap((e) => e.choices).find((c) => c.id === id) || null;
 }
 
 export function findMeal(id) {
   return MEALS.find((m) => m.id === id) || null;
 }
 
-export function cheaperOption(dayIndex, choice) {
-  return choice && choice.cheaperId ? findChoice(dayIndex, choice.cheaperId) : null;
+export function cheaperOption(state, dayIndex, choice) {
+  return choice && choice.cheaperId ? findChoice(state, dayIndex, choice.cheaperId) : null;
 }
 
 export function canAfford(money, item) {
@@ -58,7 +76,7 @@ export function applyChoice(state, item) {
     energy: addEnergy(state.energy, item.energy),
     points: state.points + item.points,
     ledger: [...state.ledger, {
-      day: DAYS[state.dayIndex], id: item.id, label: item.label,
+      day: state.days[state.dayIndex], id: item.id, role: item.role || null, label: item.label,
       money: -item.price, energy: item.energy
     }]
   };
@@ -70,13 +88,13 @@ export function endDay(state) {
     ...state,
     energy: state.energy - LIMITS.dailyDrain,
     ledger: [...state.ledger, {
-      day: DAYS[state.dayIndex], id: 'endOfDay', label: END_OF_DAY_LABEL,
+      day: state.days[state.dayIndex], id: 'endOfDay', label: END_OF_DAY_LABEL,
       money: 0, energy: -LIMITS.dailyDrain
     }]
   };
   let outcome = 'next';
   if (drained.energy <= 0) outcome = 'lost';
-  else if (state.dayIndex === DAYS.length - 1) outcome = 'won';
+  else if (state.dayIndex === state.days.length - 1) outcome = 'won';
   return { state: drained, outcome };
 }
 
@@ -95,14 +113,15 @@ export function startNextDay(state) {
 // Returns one box per day: { day, done, money, energy, broke, collapse, danger }.
 export function previewWeek(state, choice) {
   const cheap = findMeal('cheap');
-  const shared = findChoice(DAYS.indexOf('Thursday'), 'sharedGift');
+  const socialIndex = SLOTS.indexOf('social');
+  const shared = eventFor(state, socialIndex).choices.find((c) => c.role === 'shared');
   const boxes = [];
   let money = state.money;
   let energy = state.energy;
 
-  for (let i = 0; i < DAYS.length; i++) {
+  for (let i = 0; i < state.days.length; i++) {
     if (i < state.dayIndex) {
-      boxes.push({ day: DAYS[i], done: true });
+      boxes.push({ day: state.days[i], done: true });
       continue;
     }
     if (i === state.dayIndex) {
@@ -111,12 +130,12 @@ export function previewWeek(state, choice) {
     } else {
       money -= cheap.price;
       energy = addEnergy(energy, cheap.energy);
-      if (DAYS[i] === 'Thursday') money -= shared.price;
+      if (i === socialIndex) money -= shared.price;   // day 2's shared option
     }
     energy -= LIMITS.dailyDrain;
     const broke = money < 0;
     const collapse = energy <= 0;
-    boxes.push({ day: DAYS[i], done: false, money, energy, broke, collapse, danger: broke || collapse });
+    boxes.push({ day: state.days[i], done: false, money, energy, broke, collapse, danger: broke || collapse });
   }
   return boxes;
 }
@@ -173,11 +192,10 @@ export function moneyWords(money) {
 
 // Coins spent per day for the receipt, capped at MAX_COINS.
 export function spendingByDay(state) {
-  const all = [...MEALS, ...EVENTS.flatMap((e) => e.choices)];
-  return DAYS.map((day) => {
+  return state.days.map((day) => {
     const lines = state.ledger.filter((l) => l.day === day && l.id !== 'endOfDay');
     const coins = lines.reduce((sum, l) => {
-      const item = all.find((x) => x.id === l.id);
+      const item = findItem(l.id);
       return sum + (item ? item.coins : 0);
     }, 0);
     return { day, labels: lines.map((l) => l.label), coins: Math.min(MAX_COINS, coins) };

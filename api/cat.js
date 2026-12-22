@@ -2,7 +2,7 @@
 // Holds the key, checks every input and output (ARCHITECTURE.md section 5).
 // Never logs player text or the key. No packages.
 
-import { DAYS, EVENTS, LIMITS } from '../src/data.js';
+import { WEEKDAYS, EVENTS, LIMITS } from '../src/data.js';
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_BACKUP_MODEL = 'gemini-3.1-flash-lite';
@@ -42,13 +42,14 @@ set remembered_day to that item's day and name that day in your reply.
 If it is a new reason, set remembered_day to "none". Never invent an earlier
 excuse.
 
-Example of a repeat: history has Wednesday, "It's an emergency, I'm tired".
-Today's reason is "This is urgent, she's my best friend". Same main excuse
-(an emergency), so remembered_day is "Wednesday" and the reply mentions
-Wednesday.
-Example of a new reason: history has Wednesday, "It's an emergency, I'm tired".
-Today's reason is "She covered my lunch all month and I promised her a gift".
-A different, specific excuse, so remembered_day is "none".
+Days can be any weekday. Always copy the day exactly as the history item gives it.
+Example of a repeat: a history item has day "Monday" and reason "It's an
+emergency, I'm tired". Today's reason is "This is urgent, she's my best friend".
+Same main excuse (an emergency), so remembered_day is that item's day,
+"Monday", and the reply names Monday.
+Example of a new reason: a history item has day "Saturday" and reason "It's an
+emergency, I'm tired". Today's reason is "She covered my lunch all month and I
+promised her a gift". A different, specific excuse, so remembered_day is "none".
 
 Style: dry, funny, short. Never write digits or amounts in your reply. One or two sentences, 25 words at most. Tease the
 excuse, never the person. Never comment on body, weight, grades or family
@@ -65,7 +66,7 @@ const RESPONSE_SCHEMA = {
   type: 'object',
   // remembered_day comes first so the model decides on memory before it replies
   properties: {
-    remembered_day: { type: 'string', enum: [...DAYS, 'none'] },
+    remembered_day: { type: 'string', enum: [...WEEKDAYS, 'none'] },
     verdict: { type: 'string', enum: VERDICTS },
     reason_quality: { type: 'string', enum: QUALITIES },
     reply: { type: 'string' }
@@ -147,11 +148,13 @@ function cleanReason(value) {
   return trimmed.length >= 1 && trimmed.length <= LIMITS.reasonMax ? trimmed : null;
 }
 
-// Finds a paid choice by its label on a given day. Prices come from here, never the browser.
-function paidChoice(dayName, label) {
-  const event = EVENTS.find((e) => e.day === dayName);
+// Finds a paid choice by its event and choice ids, on the weekday that event belongs to.
+// Labels and prices come from here, never from the browser.
+function paidChoice(dayName, eventId, choiceId) {
+  if (!WEEKDAYS.includes(dayName) || typeof eventId !== 'string' || typeof choiceId !== 'string') return null;
+  const event = EVENTS.find((e) => e.id === eventId && e.day === dayName);
   if (!event) return null;
-  const choice = event.choices.find((c) => c.label === label && c.price > 0);
+  const choice = event.choices.find((c) => c.id === choiceId && c.price > 0);
   return choice ? { event, choice } : null;
 }
 
@@ -162,8 +165,8 @@ function isInt(n, min, max) {
 // Returns a clean request, or null if anything doesn't match.
 function validate(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
-  const found = paidChoice(body.day, body.choice);
-  if (!found || body.event !== found.event.title) return null;
+  const found = paidChoice(body.day, body.event_id, body.choice_id);
+  if (!found) return null;
   const reason = cleanReason(body.reason);
   if (!reason) return null;
   if (!isInt(body.trust, 0, LIMITS.trustMax)) return null;
@@ -174,10 +177,10 @@ function validate(body) {
   const cleanHistory = [];
   for (const h of history) {
     if (!h || typeof h !== 'object') return null;
-    const past = paidChoice(h.day, h.choice);
+    const past = paidChoice(h.day, h.event_id, h.choice_id);
     const pastReason = cleanReason(h.reason);
     if (!past || !pastReason || !VERDICTS.includes(h.verdict)) return null;
-    cleanHistory.push({ day: h.day, choice: h.choice, reason: pastReason, verdict: h.verdict });
+    cleanHistory.push({ day: h.day, choice: past.choice.label, reason: pastReason, verdict: h.verdict });
   }
 
   const { event, choice } = found;

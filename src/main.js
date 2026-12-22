@@ -2,10 +2,10 @@
 // Player text and cat replies are only ever shown with textContent.
 
 import {
-  DAYS, LIMITS, MEALS, FREE_LINES, CAT_LINES, STAMP, COIN_LABELS
+  LIMITS, MEALS, SLOTS, FREE_LINES, CAT_LINES, STAMP, COIN_LABELS
 } from './data.js';
 import {
-  newRun, eventFor, findChoice, findMeal, cheaperOption, canAfford, applyChoice,
+  newRun, tillDay, eventFor, findChoice, findItem, findMeal, cheaperOption, canAfford, applyChoice,
   endDay, startNextDay, previewWeek, trustAfter, fallbackVerdict, finalVerdict,
   score, rankFor, moneyWords, spendingByDay, worstExcuse
 } from './rules.js';
@@ -16,7 +16,9 @@ import { startMusic } from './music.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
 
-let state = newRun();
+// The run starts on the device's local weekday, fixed when Start is pressed.
+const todayIndex = () => new Date().getDay();
+let state = newRun(todayIndex());
 let ui = freshUi();
 let lastFocusKey = '';
 
@@ -24,7 +26,7 @@ function freshUi() {
   return {
     mealId: null,          // meal picked but not eaten yet
     draftReason: '',
-    argueOpen: false,      // Friday: "Argue to join anyway" opened the reason box
+    argueOpen: false,      // Last day: "Argue to join anyway" opened the reason box
     prevDanger: [false, false, false]
   };
 }
@@ -143,6 +145,7 @@ function render() {
 
   const screen = screenFor(state.phase);
   showScreen(screen);
+  renderNames();
   if (screen === 'start') renderStart();
   if (screen === 'day') renderDay();
   if (screen === 'won') renderWon();
@@ -161,6 +164,18 @@ function render() {
     const fallback = document.querySelector('#day-content [data-primary]') || document.querySelector('#day-content [data-title]');
     (again && !again.disabled ? again : fallback)?.focus();
   }
+}
+
+// "Survive till X" in the page title, start screen, Start button and win screen.
+function renderNames() {
+  const till = tillDay(state.startWeekday);
+  document.title = `Meowxie: Survive Till ${till}`;
+  document.querySelector('#screen-start .subtitle').textContent = `Survive till ${till}`;
+  document.querySelector('#start-btn span').textContent = `Start ${state.days[0]}`;
+  $('won-title').textContent = `You survived till ${till}!`;
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.textContent = state.days[Number(tab.dataset.day)].slice(0, 3);
+  });
 }
 
 function renderStart() {
@@ -213,8 +228,8 @@ function renderMeters() {
 }
 
 function catSays() {
-  const event = eventFor(state.dayIndex);
-  const choice = state.selectedChoiceId ? findChoice(state.dayIndex, state.selectedChoiceId) : null;
+  const event = eventFor(state, state.dayIndex);
+  const choice = state.selectedChoiceId ? findChoice(state, state.dayIndex, state.selectedChoiceId) : null;
   const v = state.currentVerdict;
 
   switch (state.phase) {
@@ -225,7 +240,7 @@ function catSays() {
     case 'event':
       if (!choice) return { line: event.catLine, mood: 'suspicious' };
       if (choice.price > 0) return { line: CAT_LINES.paidPrompt(choice.label), mood: 'suspicious' };
-      return { line: FREE_LINES[choice.id], mood: choice.id === 'enough' ? 'pleased' : 'suspicious' };
+      return { line: choice.freeLine, mood: choice.role === 'enough' ? 'pleased' : 'suspicious' };
     case 'waiting':
       return { line: CAT_LINES.waiting, mood: 'suspicious' };
     case 'verdict': {
@@ -236,7 +251,8 @@ function catSays() {
     }
     case 'result': {
       const today = todayLines();
-      if (today.some((l) => l.id === 'enough')) return { line: FREE_LINES.enough, mood: 'pleased' };
+      const enough = today.find((l) => l.role === 'enough');
+      if (enough) return { line: findItem(enough.id).freeLine, mood: 'pleased' };
       if (today.some((l) => l.id === 'skip')) return { line: FREE_LINES.skip, mood: 'suspicious' };
       return { line: CAT_LINES.result, mood: 'suspicious' };
     }
@@ -278,7 +294,7 @@ function choiceButton(item, { selected, disabled, note, onClick }) {
 
 // Meal
 function renderMeal(content) {
-  content.appendChild(title(`${DAYS[state.dayIndex]}: time to eat`));
+  content.appendChild(title(`${state.days[state.dayIndex]}: time to eat`));
   const list = el('div', 'choices');
   for (const meal of MEALS) {
     const affordable = canAfford(state.money, meal);
@@ -309,12 +325,12 @@ function eatMeal() {
 
 // Event, preview and argue
 function renderEvent(content) {
-  const event = eventFor(state.dayIndex);
+  const event = eventFor(state, state.dayIndex);
   const waiting = state.phase === 'waiting';
   content.appendChild(title(event.title));
   content.appendChild(el('p', '', event.text));
 
-  // A "big button" choice (Friday's Enough) is never a choice button: it is
+  // A "big button" choice (the last day's Enough) is never a choice button: it is
   // always on screen as the big button, so nobody has to tap Join to say no.
   const big = event.choices.find((c) => c.bigButton) || null;
   const bigButton = () => {
@@ -339,7 +355,7 @@ function renderEvent(content) {
   }
   content.appendChild(list);
 
-  const choice = state.selectedChoiceId ? findChoice(state.dayIndex, state.selectedChoiceId) : null;
+  const choice = state.selectedChoiceId ? findChoice(state, state.dayIndex, state.selectedChoiceId) : null;
   if (!choice) {
     ui.prevDanger = [false, false, false];
     if (big) content.appendChild(bigButton());
@@ -384,9 +400,9 @@ function renderPreview(choice) {
   const wrap = el('div', 'whatif');
   wrap.appendChild(el('p', 'whatif-label', 'What if?'));
 
-  // Friday compares the two choices. Other days show the week ahead.
-  const last = DAYS.length - 1;
-  const stop = eventFor(state.dayIndex).choices.find((c) => c.bigButton);
+  // The last day compares the two choices. Other days show the days ahead.
+  const last = state.days.length - 1;
+  const stop = eventFor(state, state.dayIndex).choices.find((c) => c.bigButton);
   const boxes = state.dayIndex === last && stop
     ? [
         { ...previewWeek(state, choice)[last], label: 'If you join', look: 'is-join' },
@@ -421,10 +437,11 @@ function renderPreview(choice) {
     days.appendChild(node);
   });
   wrap.appendChild(days);
-  const thursdayAhead = state.dayIndex < DAYS.indexOf('Thursday');
-  const fridayAhead = state.dayIndex < last;
-  if (thursdayAhead) wrap.appendChild(el('p', 'muted', 'Assumes cheap meals and a shared birthday gift.'));
-  else if (fridayAhead) wrap.appendChild(el('p', 'muted', 'Assumes a cheap meal on the days ahead.'));
+  const socialIndex = SLOTS.indexOf('social');
+  const socialAhead = state.dayIndex < socialIndex;
+  const lastAhead = state.dayIndex < last;
+  if (socialAhead) wrap.appendChild(el('p', 'muted', `Assumes cheap meals, and sharing on ${state.days[socialIndex]}.`));
+  else if (lastAhead) wrap.appendChild(el('p', 'muted', 'Assumes a cheap meal on the days ahead.'));
   return wrap;
 }
 
@@ -474,20 +491,23 @@ function renderReasonForm(waiting) {
 async function argue() {
   if (state.phase !== 'event') return;               // blocks double taps while waiting
   const reason = ui.draftReason.trim().slice(0, LIMITS.reasonMax);
-  const choice = findChoice(state.dayIndex, state.selectedChoiceId);
+  const choice = findChoice(state, state.dayIndex, state.selectedChoiceId);
   if (!reason || !choice || choice.price === 0) return;
 
-  const cheaper = cheaperOption(state.dayIndex, choice);
+  const cheaper = cheaperOption(state, state.dayIndex, choice);
+  const event = eventFor(state, state.dayIndex);
+  // The server looks up labels and prices from the ids; price is kept for the offline cat.
   const request = {
-    day: DAYS[state.dayIndex],
-    event: eventFor(state.dayIndex).title,
-    choice: choice.label,
+    day: state.days[state.dayIndex],
+    event_id: event.id,
+    choice_id: choice.id,
     price: choice.price,
     money_left_after: state.money - choice.price,
-    cheaper_option: cheaper ? cheaper.label : null,
     trust: state.trust,
     reason,
-    history: state.history.slice(-6).map((h) => ({ day: h.day, choice: h.choice, reason: h.reason, verdict: h.verdict }))
+    history: state.history.slice(-6).map((h) => ({
+      day: h.day, event_id: h.eventId, choice_id: h.choiceId, reason: h.reason, verdict: h.verdict
+    }))
   };
 
   state = { ...state, phase: 'waiting' };
@@ -515,7 +535,7 @@ async function argue() {
     trust,
     currentVerdict: { ...verdict, reason, trustChange: Math.sign(trust - trustBefore) },
     history: [...state.history, {
-      day: DAYS[state.dayIndex], choice: choice.label, reason,
+      day: state.days[state.dayIndex], eventId: event.id, choiceId: choice.id, choice: choice.label, reason,
       verdict: verdict.verdict, reasonQuality: verdict.reasonQuality
     }]
   };
@@ -525,7 +545,7 @@ async function argue() {
 // Verdict
 function renderVerdict(content) {
   const v = state.currentVerdict;
-  const choice = findChoice(state.dayIndex, state.selectedChoiceId);
+  const choice = findChoice(state, state.dayIndex, state.selectedChoiceId);
   content.appendChild(title(`${choice.label}: her verdict`));
   content.appendChild(el('p', `stamp stamp-${v.verdict}`, STAMP[v.verdict]));
   const card = el('div', 'quote-card');
@@ -543,7 +563,7 @@ function renderVerdict(content) {
     pay.dataset.primary = '';
     content.appendChild(pay);
   } else if (v.verdict === 'bargain') {
-    const cheaper = cheaperOption(state.dayIndex, choice);
+    const cheaper = cheaperOption(state, state.dayIndex, choice);
     const take = button('btn-main is-deal', cheaper.bargainLabel,
       () => takeChoice(cheaper), 'take-cheaper');
     take.dataset.primary = '';
@@ -579,14 +599,12 @@ function takeChoice(choice) {
 }
 
 function todayLines() {
-  const day = DAYS[state.dayIndex];
+  const day = state.days[state.dayIndex];
   return state.ledger.filter((l) => l.day === day);
 }
 
-const ALL_ITEMS = [...MEALS, ...DAYS.flatMap((_, i) => eventFor(i).choices)];
-
 function renderResult(content) {
-  content.appendChild(title(`End of ${DAYS[state.dayIndex]}`));
+  content.appendChild(title(`End of ${state.days[state.dayIndex]}`));
   const lines = el('ul', 'lines');
   for (const l of todayLines()) {
     const li = el('li', 'line');
@@ -597,7 +615,7 @@ function renderResult(content) {
     if (l.energy < 0) effect = 'Tiring';
     if (effect) left.appendChild(el('span', 'muted', effect));
     li.appendChild(left);
-    const item = ALL_ITEMS.find((x) => x.id === l.id);
+    const item = findItem(l.id);
     if (item) li.appendChild(coins(item.coins));
     lines.appendChild(li);
   }
@@ -691,7 +709,7 @@ function renderLost() {
 // ---------- Wiring ----------
 
 function restart() {
-  state = newRun();
+  state = newRun(todayIndex());
   ui = freshUi();
   render();
 }
@@ -702,7 +720,7 @@ document.querySelectorAll('.pick').forEach((b) => b.addEventListener('click', ()
 }));
 $('start-btn').addEventListener('click', () => {
   startMusic();
-  state = { ...newRun(), phase: 'meal' };
+  state = { ...newRun(todayIndex()), phase: 'meal' };
   ui = freshUi();
   render();
 });
