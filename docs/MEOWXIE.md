@@ -142,7 +142,7 @@ There are 3 screens. The preview, argument and verdict are panels on the day scr
 | Rule | Value |
 |---|---|
 | Start | RM35, energy 40, trust 50 |
-| Days | Wednesday, Thursday, Friday |
+| Days | Three days in a row, starting on the device's weekday when Start is pressed; Saturday wraps to Sunday (D27) |
 | Normal meal | RM9, +25 energy |
 | Cheap meal | RM5, +15 energy |
 | Skip meal | RM0, +0 energy |
@@ -150,7 +150,7 @@ There are 3 screens. The preview, argument and verdict are panels on the day scr
 | Energy limit | 100 maximum |
 | Can't afford it | The choice is disabled |
 | **Lose** | Energy is 0 or less at the end of a day |
-| **Win** | Finish Friday with energy above 0 |
+| **Win** | Finish the third day with energy above 0. "Survive till X" names the day after it: a Tuesday start survives till Friday (D28) |
 | Trust, good reason | +10 |
 | Trust, weak reason | -15 |
 | Trust below 40 | Meowxie is stricter, so one weak excuse affects the next day |
@@ -203,6 +203,18 @@ This tests the maths, not the fun. Playtest it with a real person.
 
 **Bargains:** Grab becomes bus. Full gift becomes shared gift. The others have no cheaper version.
 
+**Real days (D29):** every run uses three slots with the numbers in the table above, so the balance never changes. Day 1 is the "mistake" slot (the Wed row), day 2 the "social" slot (the Thu row) and day 3 the "limit" slot (the Fri row, with the big Enough button). Only the words change with the weekday. Labels, notes and cat lines are in `src/data.js`.
+
+| Day | Slot 1, mistake: full / cheap and tiring / free | Slot 2, social: full / shared / skip | Slot 3, limit: join or Enough |
+|---|---|---|---|
+| Sun | Laundry pile: Laundry service / Wash by hand / Wear it again | Family dinner: Pay for a dish / Split a dish / Skip it | Late hangout |
+| Mon | Heavy rain: Grab / Bus / Miss class | Project supplies: Buy them all / Split the cost / Go without | Gaming night |
+| Tue | Report not printed: Express shop / Library queue / Hand in late | Study cafe: Own set / Share a set / Skip it | One more committee |
+| Wed | You overslept: Grab / Bus / Miss class | Movie night: Premium seat / Group ticket / Skip it | Volunteer shift |
+| Thu | Charger broke: Buy one / Borrow one / Go without | Friend's birthday: Full gift / Share a gift / Skip it | Open mic night |
+| Fri | Missed the shuttle: Grab / Bus / Miss class | Dinner out: Own meal / Share a platter / Skip it | Club event tonight |
+| Sat | Meeting across town: Grab / Bus / Skip it | Futsal: Pay for the court / Split the court / Skip it | Night market |
+
 **The best moment is Friday:** a careful player can afford the club, but the preview shows their energy collapsing. The big **"Enough"** button is the answer. That is the FailnFall idea in one tap.
 
 | Original idea | Where it lives now |
@@ -222,10 +234,10 @@ This is plain code, not AI, so the numbers are always right.
 **Formula**
 1. Today's box: money and energy after this choice and the -20 daily drain.
 2. Each later day: subtract RM5 and add 15 energy (a cheap meal), then -20 energy.
-3. If Thursday is still ahead, also subtract RM10 for the shared gift.
+3. If day 2 is still ahead, also subtract day 2's shared option (RM10).
 4. A box turns **red** if its money is below RM0 or its energy is 0 or less.
 
-Show this line under the boxes: *"Assumes cheap meals and a shared birthday gift."*
+Show this line under the boxes: *"Assumes cheap meals, and sharing on [day 2]."*
 
 **Values to test against**
 | Situation | Wed | Thu | Fri |
@@ -257,21 +269,23 @@ The AI never sets a price or a balance.
 Players type anything they like. Fixed buttons can't judge a free-text reason, or notice that you said "emergency" on Wednesday too. **Showing that memory on screen is what proves this isn't just a basic prompt**, which the rubric warns against.
 
 ### Request sent to `/api/cat`
+The browser sends ids (D30). The server checks that the event belongs to that weekday and the choice is a paid one, then looks up the title, label, price and cheaper option itself. A `price` from the browser is ignored; it is only used by the offline cat.
 ```json
 {
   "day": "Thursday",
-  "event": "Friend's birthday",
-  "choice": "Full gift",
+  "event_id": "birthday",
+  "choice_id": "birthday.full",
   "price": 20,
   "money_left_after": 2,
-  "cheaper_option": "Share a gift for RM10",
   "trust": 35,
   "reason": "It's an emergency, she's my best friend",
   "history": [
-    { "day": "Wednesday", "choice": "Grab", "reason": "It's an emergency, I'm tired", "verdict": "bargain" }
+    { "day": "Wednesday", "event_id": "overslept", "choice_id": "overslept.full", "reason": "It's an emergency, I'm tired", "verdict": "bargain" }
   ]
 }
 ```
+
+What the AI receives inside `<purchase_data>`: `day`, `event` (title), `choice` (label), `price`, `money_left_after`, `cheaper_option` ("Share a gift for RM10"), `trust`, `reason`, and `history` items with `day`, `choice`, `reason`, `verdict`. Any of the seven weekdays is allowed.
 
 ### Reply format (JSON only)
 ```json
@@ -311,13 +325,14 @@ set remembered_day to that item's day and name that day in your reply.
 If it is a new reason, set remembered_day to "none". Never invent an earlier
 excuse.
 
-Example of a repeat: history has Wednesday, "It's an emergency, I'm tired".
-Today's reason is "This is urgent, she's my best friend". Same main excuse
-(an emergency), so remembered_day is "Wednesday" and the reply mentions
-Wednesday.
-Example of a new reason: history has Wednesday, "It's an emergency, I'm tired".
-Today's reason is "She covered my lunch all month and I promised her a gift".
-A different, specific excuse, so remembered_day is "none".
+Days can be any weekday. Always copy the day exactly as the history item gives it.
+Example of a repeat: a history item has day "Monday" and reason "It's an
+emergency, I'm tired". Today's reason is "This is urgent, she's my best friend".
+Same main excuse (an emergency), so remembered_day is that item's day,
+"Monday", and the reply names Monday.
+Example of a new reason: a history item, on any day, has reason "It's an
+emergency, I'm tired". Today's reason is "She covered my lunch all month and I
+promised her a gift". A different, specific excuse, so remembered_day is "none".
 
 Style: dry, funny, short. Never write digits or amounts in your reply. One or two sentences, 25 words at most. Tease the
 excuse, never the person. Never comment on body, weight, grades or family

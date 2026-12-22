@@ -1,6 +1,6 @@
 # Meowxie: Survive Till Friday
 
-A short browser game: make your money last until Friday, and convince a suspicious cat banker before you spend.
+A short browser game: make your money last three days, starting on today's weekday, and convince a suspicious cat banker before you spend. A Tuesday start means surviving till Friday.
 
 ## Run it locally
 
@@ -16,7 +16,7 @@ To run with the AI, use the Vercel CLI (`vercel dev`) with `GEMINI_API_KEY` set 
 
 ## Status
 
-- The full game loop works: three days, meals, events, what-if preview, arguing, verdicts, Friday receipt and collapse.
+- The full game loop works: three days in a row from today's weekday, 21 weekday events, meals, what-if preview, arguing, verdicts, receipt and collapse.
 - Meowxie's verdicts come from the Gemini API through one serverless function, `api/cat.js` (main model `gemini-3.5-flash-lite`, backup `gemini-3.1-flash-lite`; set with `GEMINI_MODEL` and `GEMINI_BACKUP_MODEL`). Plain code checks every verdict and controls all money, energy and score.
 - If the AI fails or takes over eight seconds, a clearly labelled "Offline cat" answers. See `SHORTCUTS.md`.
 

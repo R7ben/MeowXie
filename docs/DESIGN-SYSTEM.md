@@ -255,7 +255,7 @@ Set `aria-label` in words: "Energy, low". Low is below 30%, medium is 30% to 69%
 ### 3.12 Day tabs
 Wed, Thu, Fri in the top bar. Padding 7px 9px, Label style. Today: `--color-action` with ink text. Others: `--color-tab` with white text. Not clickable, so use plain text and no hover.
 
-### 3.13 Friday receipt
+### 3.13 Receipt
 `--color-paper` card on `--color-sky`. The title is `--color-ink`. Dashed 4px ink lines between sections. Shows money left in words, one line per day with coins, paw prints, rank and worst excuse. If no excuse was weak, leave that line out.
 
 | Money left | Words |

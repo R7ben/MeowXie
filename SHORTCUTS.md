@@ -15,7 +15,9 @@ Everything here is a deliberate shortcut. If a judge asks "what is simplified?",
 | No saved progress. Refreshing restarts the run | `src/main.js` | A run takes minutes |
 | Trust is kept between 0 and 100 | `src/rules.js` | The trust meter is full at 100 |
 | Preview boxes for days already finished show "Done" | `src/main.js` | MEOWXIE.md section 8 marks them "done" |
-| The assumption line under the preview only names what is still ahead (no gift line once Thursday is over, no line on Friday) | `src/main.js` | Keeps the line true on every day |
+| The assumption line under the preview only names what is still ahead (no sharing line once day 2 is over, no line on day 3) | `src/main.js` | Keeps the line true on every day |
+| The start day is read once, from the device's local date, when Start is pressed. A run that goes past midnight keeps its days | `src/main.js` | Simple and predictable |
+| Every weekday uses the same three slot numbers; only the words change | `src/data.js` | Keeps the tested balance on every start day (D29) |
 | Collapse screen: "What drained you?" lists the long days, then every skipped meal and tiring choice in order; the last one is marked "The last of it" | `src/main.js` | Simple, explainable list |
 | Receipt: spending per day is shown as the coins of everything bought that day, capped at four | `src/rules.js` | DESIGN-SYSTEM.md allows at most four coins in a row |
 | Receipt shows the worst excuse only (no "best excuse" line) | `src/main.js` | Follows DESIGN-SYSTEM.md 3.13 |

@@ -85,7 +85,8 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 
 ### Fixed values
 ```js
-const DAYS    = ['Wednesday', 'Thursday', 'Friday'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']; // Date.getDay() order
+const SLOTS   = ['mistake', 'social', 'limit'];   // day 1, 2, 3 of every run (D29)
 const PHASES  = ['start', 'meal', 'event', 'waiting', 'verdict', 'result', 'won', 'lost'];
 const VERDICT = ['approve', 'bargain', 'refuse'];
 const QUALITY = ['good', 'weak'];
@@ -96,20 +97,23 @@ const MOOD    = ['suspicious', 'pleased', 'furious'];
 ```js
 {
   phase: 'start',
+  startWeekday: 2,          // device's weekday when Start was pressed (D27)
+  days: ['Tuesday', 'Wednesday', 'Thursday'],
   dayIndex: 0,
   money: 35, energy: 40, trust: 50, points: 0,
   selectedChoiceId: null,
   lockedChoiceIds: [],      // refused or declined today
   currentVerdict: null,     // { verdict, reasonQuality, reply, rememberedDay, offline }
-  history: [],              // { day, choice, reason, verdict, reasonQuality }
-  ledger: []                // { day, label, money, energy }
+  history: [],              // { day, eventId, choiceId, choice, reason, verdict, reasonQuality }
+  ledger: []                // { day, id, role, label, money, energy }
 }
 ```
 
 ### Choice (in `data.js`)
 ```js
-{ id: 'grab', label: 'Grab', price: 14, energy: 0, points: 20, coins: 3,
-  cheaperId: 'bus' }        // null if nothing is cheaper
+// Numbers come from SLOT_STATS, words from the weekday's event. Ids are "<eventId>.<role>".
+{ id: 'overslept.full', role: 'full', label: 'Grab', price: 14, energy: 0, points: 20, coins: 3,
+  cheaperId: 'overslept.cheap' }   // null if nothing is cheaper
 ```
 
 | Choice | Price | Coins shown | Cheaper option |
@@ -130,7 +134,7 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 2. Event choice applies.
 3. Take 20 energy.
 4. If energy is 0 or less, go to `lost`.
-5. If it's Friday, go to `won`. Otherwise start the next day and clear `lockedChoiceIds`.
+5. If it's the run's third day, go to `won`. Otherwise start the next day and clear `lockedChoiceIds`.
 
 ---
 
@@ -143,7 +147,7 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 | Method is POST | 405 |
 | Body is under 4 KB | 413 |
 | `reason` is 1 to 200 characters after trimming | 400 |
-| `day`, `event`, `choice` match known values | 400 |
+| `day` is a weekday, `event_id` is that weekday's event, `choice_id` is one of its paid choices (D30) | 400 |
 | `history` has at most 6 items, each checked the same way | 400 |
 
 | Check on the way out | If it fails |

@@ -44,7 +44,7 @@ Budgeting apps record the damage afterwards. Nothing makes us stop and explain o
 ### Tonight
 | Metric | Target |
 |---|---|
-| Full run from Wednesday to Friday on the live link | Works on a phone and a laptop |
+| Full three-day run from today's weekday on the live link | Works on a phone and a laptop |
 | Verdicts from the real AI | Works live, with the offline cat only as a backup |
 | Repeated excuse is remembered on screen | Works in a test run |
 | New player understands it with no help | 1 person who hasn't seen it |
@@ -93,10 +93,10 @@ We are not adding analytics to measure these.
 
 ## 5. In scope
 
-- Three days: Wednesday, Thursday, Friday
+- Three days in a row, starting on the player's real weekday (D27)
 - Meal choice, one event a day, what-if preview, typed argument, AI verdict
 - Trust, and memory of earlier excuses shown on screen
-- Two endings: Friday receipt and collapse
+- Two endings: receipt and collapse
 - Offline cat fallback
 - Phone and laptop layouts
 - Three cat moods
@@ -183,3 +183,7 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D24 | 6:45 PM | Two cats, black and ginger, picked on the start screen and remembered in the browser. The cat is drawn from PNG images, five poses each | Owner's design decision |
 | D25 | 6:45 PM | Laptop layout: from 880 pixels wide the game sits in a framed window, cat on the left and choices on the right | Owner's design decision |
 | D26 | 6:45 PM | Music: one looping track, started by the Start button, played and paused with the spinning disc. The choice is remembered in the browser | Owner's design decision |
+| D27 | 7:04 PM | A run starts on the device's local weekday, fixed when Start is pressed, and lasts three days in a row. Saturday wraps to Sunday. Replaces the fixed Wednesday to Friday | The game matches the player's real week |
+| D28 | 7:04 PM | "Survive till X": X is the day after the last day (a Tuesday start survives till Friday). Used in the page title, start screen, Start button, day tabs and win screen | One clear goal day |
+| D29 | 7:04 PM | Every run uses three slots with the old numbers: day 1 "mistake" (from You overslept), day 2 "social" (from Friend's birthday), day 3 "limit" (from Club event, with the big Enough button). 21 weekday events give the words. The preview's future cost is day 2's shared option | Same balance on every start day: cheap meals, cheap option, shared option and Enough score 72; joining instead collapses at energy -5 |
+| D30 | 7:04 PM | `/api/cat` takes event and choice ids and looks up labels and prices on the server. All seven weekdays are allowed in history and `remembered_day`. The prompt's examples name no fixed day for a new reason | Test: with "Saturday" in the new-reason example, a repeated Saturday excuse was remembered only 3 of 5 times; without it, 5 of 5 |
