@@ -144,6 +144,7 @@ function screenFor(phase) {
 }
 
 function render() {
+  closePanel(false);
   const active = document.activeElement;
   const activeKey = active && active.dataset ? active.dataset.key : null;
 
@@ -722,6 +723,60 @@ function renderLost() {
   const drains = state.ledger.filter((l) => l.id === 'skip' || (l.energy < 0 && l.id !== 'endOfDay'));
   drains.forEach((l, i) => add(`${l.label}, ${l.day.slice(0, 3)}`, i === drains.length - 1 ? 'The last of it' : 'A bit'));
 }
+
+// ---------- Panel: "How it works" and the "?" help ----------
+
+let panelOpener = null;   // data-key or id of the button that opened the panel
+
+function openerNode() {
+  return panelOpener && (document.querySelector(`[data-key="${panelOpener}"]`) || document.getElementById(panelOpener));
+}
+
+function openPanel(opener, heading, nodes) {
+  if (!$('panel').hidden) closePanel(false);
+  panelOpener = opener.dataset.key || opener.id;
+  $('panel-title').textContent = heading;
+  $('panel-body').replaceChildren(...nodes);
+  $('panel').hidden = false;
+  opener.setAttribute('aria-expanded', 'true');
+  $('panel-title').focus();
+}
+
+function closePanel(returnFocus = true) {
+  if ($('panel').hidden) return;
+  $('panel').hidden = true;
+  const opener = openerNode();
+  if (opener) {
+    opener.setAttribute('aria-expanded', 'false');
+    if (returnFocus) opener.focus();
+  }
+  panelOpener = null;
+}
+
+function togglePanel(opener, build) {
+  const key = opener.dataset.key || opener.id;
+  if (!$('panel').hidden && panelOpener === key) { closePanel(); return; }
+  const { heading, nodes } = build();
+  openPanel(opener, heading, nodes);
+}
+
+$('panel-close').addEventListener('click', () => closePanel());
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('panel').hidden) { e.preventDefault(); closePanel(); }
+});
+// A tap outside closes it. Taps on the opener are left to its own toggle.
+document.addEventListener('pointerdown', (e) => {
+  if ($('panel').hidden || $('panel').contains(e.target)) return;
+  const opener = openerNode();
+  if (opener && opener.contains(e.target)) return;
+  closePanel();
+});
+
+$('how-btn').addEventListener('click', (e) => togglePanel(e.currentTarget, () => {
+  const steps = $('how-steps').cloneNode(true);
+  steps.removeAttribute('id');
+  return { heading: 'How it works', nodes: [steps] };
+}));
 
 // ---------- Wiring ----------
 

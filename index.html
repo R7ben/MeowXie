@@ -35,6 +35,13 @@
       </button>
     </div>
 
+    <!-- Small panel for "How it works" and the "?" help -->
+    <div id="panel" class="panel" role="dialog" aria-labelledby="panel-title" hidden>
+      <h2 id="panel-title" class="panel-title" tabindex="-1"></h2>
+      <div id="panel-body" class="panel-body"></div>
+      <button id="panel-close" class="btn-main panel-close" type="button">Close</button>
+    </div>
+
     <!-- Screen 1: Start -->
     <section id="screen-start" class="screen screen-start" aria-labelledby="start-title">
       <h1 id="start-title" class="logo" tabindex="-1">Meowxie</h1>
@@ -52,6 +59,12 @@
           <p id="budget-msg" class="budget-msg" role="status"></p>
         </div>
       </div>
+      <button id="how-btn" class="btn-text how-btn" type="button" aria-haspopup="dialog" aria-expanded="false">How it works</button>
+      <ol id="how-steps" class="how" aria-label="How it works">
+        <li><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#17132B" d="M4 0h5v2H8v1h2v3H9v1H8v1H7v1H6v1H2V8h1V6H0V4h1V3h1V1h2z"/><path fill="#FFC928" d="M4 1h4v1H7v2h2v1H8v1H7v1H6v1H5v1H3V8h1V5H1V4h1V3h1V2h1z"/></svg><span>Eat to keep your energy up.</span></li>
+        <li><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#17132B" d="M3 0h4v1h2v2h1v4H9v2H7v1H3V9H1V7H0V3h1V1h2z"/><path fill="#FFC928" d="M3 1h4v1h1v1h1v4H8v1H7v1H3V8H2V7H1V3h1V2h1z"/><path fill="#E08A12" d="M4 3h2v4H4zM7 7h1v1H7zM3 8h4v1H3z"/><path fill="#FFF3B8" d="M3 2h2v1H3zM2 3h1v2H2z"/></svg><span>Tap a choice to see your week.</span></li>
+        <li><svg viewBox="0 0 11 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#17132B" d="M2 0h2v1h3V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1z"/><path fill="#F0477F" d="M2 1h2v1h1v1h1V2h1V1h2v1h1v3H9v1H8v1H7v1H6v1H5V8H4V7H3V6H2V5H1V2h1z"/><path fill="#FFC2D8" d="M2 2h2v1H3v1H2z"/></svg><span>Convince Meowxie before you pay.</span></li>
+      </ol>
       <button id="start-btn" class="btn-main btn-start" type="button">
         <svg class="play" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#17132B" d="M0 0h3v1h1v1h1v1h1v1h2v2H6v1H5v1H4v1H3v1H0z"/><path fill="#FFF6E3" d="M1 1h1v1h1v1h1v1h1v2H4v1H3v1H2v1H1z"/></svg>
         <span>Start Wednesday</span>
