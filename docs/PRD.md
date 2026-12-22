@@ -166,3 +166,6 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D7 | 5:36 PM | No numbers shown in the interface; use bars, coins, words and paw prints | Ruben asked for no numbers on the screens; applied to the game to match |
 | D8 | 5:36 PM | Plain HTML, CSS and JavaScript with no libraries. NES.css and GSAP dropped | DESIGN-SYSTEM.md already sets every value, and a second style source causes drift |
 | D9 | 5:36 PM | Offline cat must be labelled | Fake AI breaks the rules |
+| D10 | 6:00 PM | Start screen uses `--color-sky` with the skyline, windows and counter; `--color-ground` stays for the day screen | Answer to the agent's question on the start screen background |
+| D11 | 6:00 PM | Friday receipt shows the worst excuse only, no best excuse | Follows DESIGN-SYSTEM.md 3.13 |
+| D12 | 6:00 PM | On Friday the big "Enough" button is always visible, before and after tapping Join | Nobody should have to tap Join first to say no |

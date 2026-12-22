@@ -64,7 +64,7 @@ export const EVENTS = [
     catLine: 'One more night out. Are you sure?',
     choices: [
       { id: 'club', label: 'Join', price: 6, energy: -15, points: 20, coins: 1, cheaperId: null, note: 'Tiring', payLabel: 'Pay to join' },
-      { id: 'enough', label: 'Say "Enough"', price: 0, energy: 0, points: 10, coins: 0, cheaperId: null, note: 'Rest tonight' }
+      { id: 'enough', label: 'Say "Enough"', price: 0, energy: 0, points: 10, coins: 0, cheaperId: null, note: 'Rest tonight', bigButton: true }
     ]
   }
 ];

@@ -165,6 +165,10 @@ function render() {
 function renderStart() {
   const holder = $('start-cat');
   holder.replaceChildren(drawCat('suspicious', 270));
+  const scene = $('start-scene');
+  if (!scene.querySelector('.skyline')) {
+    scene.prepend(document.querySelector('#screen-day .skyline').cloneNode(true));
+  }
 }
 
 // ---------- Day screen ----------
@@ -308,8 +312,17 @@ function renderEvent(content) {
   content.appendChild(title(event.title));
   content.appendChild(el('p', '', event.text));
 
+  // A "big button" choice (Friday's Enough) is never a choice button: it is
+  // always on screen as the big button, so nobody has to tap Join to say no.
+  const big = event.choices.find((c) => c.bigButton) || null;
+  const bigButton = () => {
+    const b = button('btn-main btn-enough', 'Enough', () => takeChoice(big), 'enough-big');
+    b.disabled = waiting;
+    return b;
+  };
+
   const list = el('div', 'choices');
-  for (const choice of event.choices) {
+  for (const choice of event.choices.filter((c) => !c.bigButton)) {
     const locked = state.lockedChoiceIds.includes(choice.id);
     const affordable = canAfford(state.money, choice);
     let note = choice.note;
@@ -327,27 +340,26 @@ function renderEvent(content) {
   const choice = state.selectedChoiceId ? findChoice(state.dayIndex, state.selectedChoiceId) : null;
   if (!choice) {
     ui.prevDanger = [false, false, false];
+    if (big) content.appendChild(bigButton());
     return;
   }
 
   content.appendChild(renderPreview(choice));
 
   if (choice.price === 0) {
-    const isEnough = choice.id === 'enough';
-    const confirm = button(isEnough ? 'btn-main btn-enough' : 'btn-main', isEnough ? 'Enough' : 'Confirm',
-      () => takeChoice(choice), 'confirm');
+    const confirm = button('btn-main', 'Confirm', () => takeChoice(choice), 'confirm');
     confirm.dataset.primary = '';
     content.appendChild(confirm);
-  } else if (choice.id === 'club' && !ui.argueOpen) {
-    const enough = findChoice(state.dayIndex, 'enough');
-    const big = button('btn-main btn-enough', 'Enough', () => takeChoice(enough), 'enough-big');
-    big.dataset.primary = '';
-    content.appendChild(big);
+  } else if (big && !ui.argueOpen) {
+    const b = bigButton();
+    b.dataset.primary = '';
+    content.appendChild(b);
     content.appendChild(button('btn-text', 'Argue to join anyway', () => {
       ui.argueOpen = true; render(); $('reason-input')?.focus();
     }, 'argue-anyway'));
   } else {
     content.appendChild(renderReasonForm(waiting));
+    if (big) content.appendChild(bigButton());
   }
 
   const change = button('btn-text', 'Change my mind', () => {

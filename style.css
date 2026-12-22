@@ -440,7 +440,7 @@ h1:focus, h2:focus { outline: none; }
 
 /* ---------- Start screen ---------- */
 .screen-start {
-  background: var(--color-ground);
+  background: var(--color-sky);
   padding: var(--space-5);
   align-items: center;
   text-align: center;
@@ -455,7 +455,14 @@ h1:focus, h2:focus { outline: none; }
   font-size: var(--text-hero);
   line-height: 1.35;
 }
-.start-cat { display: flex; justify-content: center; }
+.start-scene {
+  position: relative;
+  align-self: stretch;
+  margin: 0 calc(-1 * var(--space-5));
+  display: flex;
+  flex-direction: column;
+}
+.start-cat { position: relative; display: flex; justify-content: center; }
 .quote { font-size: var(--text-body-lg); line-height: 1.15; }
 
 /* ---------- End screens ---------- */
