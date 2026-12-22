@@ -174,3 +174,4 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D15 | 6:25 PM | One retry on 429, 500 or 503, only if it fits inside the existing 5.5-second total. Log only the failure type and Google's status code. Replaces the "no retries" rule in ARCHITECTURE.md | Live tests hit temporary 503s from Google |
 | D16 | 6:27 PM | Friday receipt screen: `--color-sky` background, `--color-ink` title, normal focus outline. DESIGN-SYSTEM.md updated | Owner's design decision |
 | D17 | 6:32 PM | Visitor limit raised from 20 to 60 requests per 10 minutes | Room for judges and testers who replay several runs |
+| D18 | 6:20 PM | Correction, no decision change: the agent wrote estimated times on D13 to D17. Times from the commits: D13 6:10 PM, D14 6:17 PM, D15 6:18 PM, D16 6:19 PM, D17 6:19 PM | The log is append-only, so the wrong rows stay and this row corrects them |
