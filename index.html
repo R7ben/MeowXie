@@ -41,8 +41,16 @@
       <p class="subtitle">Survive till Friday</p>
       <div id="start-cat" class="start-cat"></div>
       <div class="plate">
-        <p class="quote">RM35. Three days. Convince me.</p>
+        <p id="start-quote" class="quote">Three days. Convince me.</p>
         <p class="intro">Make your money and energy last three days in a row.</p>
+        <div class="budget">
+          <label class="budget-label" for="budget-input">My budget for three days</label>
+          <div class="budget-row">
+            <input id="budget-input" class="budget-input" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="budget-msg">
+            <select id="currency" class="budget-currency" aria-label="Currency"></select>
+          </div>
+          <p id="budget-msg" class="budget-msg" role="status"></p>
+        </div>
       </div>
       <button id="start-btn" class="btn-main btn-start" type="button">
         <svg class="play" viewBox="0 0 8 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#17132B" d="M0 0h3v1h1v1h1v1h1v1h2v2H6v1H5v1H4v1H3v1H0z"/><path fill="#FFF6E3" d="M1 1h1v1h1v1h1v1h1v2H4v1H3v1H2v1H1z"/></svg>

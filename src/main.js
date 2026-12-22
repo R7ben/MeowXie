@@ -2,7 +2,7 @@
 // Player text and cat replies are only ever shown with textContent.
 
 import {
-  LIMITS, MEALS, SLOTS, FREE_LINES, CAT_LINES, STAMP, COIN_LABELS
+  START, LIMITS, MEALS, SLOTS, FREE_LINES, CAT_LINES, STAMP, COIN_LABELS
 } from './data.js';
 import {
   newRun, tillDay, eventFor, findChoice, findItem, findMeal, cheaperOption, canAfford, applyChoice,
@@ -12,6 +12,10 @@ import {
 import { askCat } from './cat.js';
 import { drawCat, currentCat, setCat } from './sprite.js';
 import { startMusic } from './music.js';
+import {
+  CURRENCIES, BUDGET_MIN, BUDGET_MAX, getBudget, getCurrency, setBudget, setCurrency,
+  parseBudget, formatMoney, formatNumber
+} from './money.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -178,7 +182,20 @@ function renderNames() {
   });
 }
 
+// Budget and currency change only what is shown (money.js). The maths stays the same.
+function renderBudget() {
+  $('start-quote').textContent = `${formatMoney(START.money)}. Three days. Convince me.`;
+  const input = $('budget-input');
+  if (document.activeElement !== input) input.value = String(getBudget());
+  $('currency').value = getCurrency();
+}
+
+function budgetProblem() {
+  return `That budget won't work. Try a number from ${formatNumber(BUDGET_MIN)} to ${formatNumber(BUDGET_MAX)}.`;
+}
+
 function renderStart() {
+  renderBudget();
   $('start-cat').replaceChildren(drawCat('suspicious'));
   document.querySelectorAll('.pick').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.cat === currentCat()));
@@ -222,7 +239,7 @@ function setStat(id, name, text, low) {
 }
 
 function renderMeters() {
-  setStat('meter-money', 'Money', `RM${state.money}`, state.money < 5);
+  setStat('meter-money', 'Money', formatMoney(state.money), state.money < 5);
   setStat('meter-energy', 'Energy', String(Math.max(0, state.energy)), state.energy < LIMITS.energyLowBelow);
   setStat('meter-trust', 'Trust', String(state.trust), state.trust < LIMITS.trustLowBelow);
 }
@@ -718,7 +735,26 @@ document.querySelectorAll('.pick').forEach((b) => b.addEventListener('click', ()
   setCat(b.dataset.cat);
   renderStart();
 }));
+for (const code of CURRENCIES) $('currency').appendChild(new Option(code, code));
+$('budget-input').addEventListener('input', (e) => {
+  const ok = setBudget(e.target.value);
+  $('budget-msg').textContent = ok ? '' : budgetProblem();
+  e.target.setAttribute('aria-invalid', String(!ok));
+  if (ok) renderBudget();
+});
+$('budget-input').addEventListener('blur', () => {
+  if (parseBudget($('budget-input').value) !== null) renderBudget();
+});
+$('currency').addEventListener('change', (e) => {
+  setCurrency(e.target.value);
+  renderBudget();
+});
 $('start-btn').addEventListener('click', () => {
+  if (parseBudget($('budget-input').value) === null) {
+    $('budget-msg').textContent = budgetProblem();
+    $('budget-input').focus();
+    return;
+  }
   startMusic();
   state = { ...newRun(todayIndex()), phase: 'meal' };
   ui = freshUi();

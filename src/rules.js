@@ -146,7 +146,7 @@ export function trustAfter(trust, reasonQuality) {
   return trust;
 }
 
-// Offline cat (ARCHITECTURE.md section 6): approve at RM10 or less, bargain above.
+// Offline cat (ARCHITECTURE.md section 6): approve at 10 units or less, bargain above.
 export function fallbackVerdict(price) {
   const verdict = price <= VERDICT_RULES.offlineApproveAtOrBelow ? 'approve' : 'bargain';
   return { verdict, reasonQuality: null, reply: CANNED[verdict], rememberedDay: null, offline: true };

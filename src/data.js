@@ -25,8 +25,8 @@ export const TRUST = {
 
 // Code-side verdict thresholds (MEOWXIE.md section 9)
 export const VERDICT_RULES = {
-  alwaysApproveAtOrBelow: 5,   // price RM5 or less is always approved
-  offlineApproveAtOrBelow: 10  // offline cat approves RM10 or less, bargains above
+  alwaysApproveAtOrBelow: 5,   // price of 5 units or less is always approved
+  offlineApproveAtOrBelow: 10  // offline cat approves 10 units or less, bargains above
 };
 
 export const MEALS = [
@@ -76,7 +76,7 @@ const EVENT_WORDS = [
 
   // Monday
   { id: 'heavyRain', day: 'Monday', slot: 'mistake', title: 'Heavy rain', text: 'Class starts soon and it is pouring.', catLine: 'Rain again? Choose carefully.', choices: {
-    full: { label: 'Grab', note: 'Dry and fast', payLabel: 'Pay for the Grab' },
+    full: { label: 'Taxi', note: 'Dry and fast', payLabel: 'Pay for the taxi' },
     cheap: { label: 'Bus', note: 'Wet and tiring', payLabel: 'Pay for the bus', bargainLabel: 'Take the bus' },
     free: missClass } },
   { id: 'projectSupplies', day: 'Monday', slot: 'social', title: 'Project supplies', text: 'Your group needs supplies.', catLine: 'Supplies. For the whole group?', choices: {
@@ -100,7 +100,7 @@ const EVENT_WORDS = [
 
   // Wednesday
   { id: 'overslept', day: 'Wednesday', slot: 'mistake', title: 'You overslept', text: 'Class starts very soon.', catLine: 'Overslept again? Choose carefully.', choices: {
-    full: { label: 'Grab', note: 'Fast and comfy', payLabel: 'Pay for the Grab' },
+    full: { label: 'Taxi', note: 'Fast and comfy', payLabel: 'Pay for the taxi' },
     cheap: { label: 'Bus', note: 'Tiring', payLabel: 'Pay for the bus', bargainLabel: 'Take the bus' },
     free: missClass } },
   { id: 'movieNight', day: 'Wednesday', slot: 'social', title: 'Movie night', text: 'Friends are going to the cinema.', catLine: 'A movie. On a weeknight.', choices: {
@@ -124,7 +124,7 @@ const EVENT_WORDS = [
 
   // Friday
   { id: 'shuttle', day: 'Friday', slot: 'mistake', title: 'Missed the shuttle', text: 'The campus shuttle just left.', catLine: 'Missed it? Choose carefully.', choices: {
-    full: { label: 'Grab', note: 'Fast and comfy', payLabel: 'Pay for the Grab' },
+    full: { label: 'Taxi', note: 'Fast and comfy', payLabel: 'Pay for the taxi' },
     cheap: { label: 'Bus', note: 'Tiring', payLabel: 'Pay for the bus', bargainLabel: 'Take the bus' },
     free: missClass } },
   { id: 'dinnerOut', day: 'Friday', slot: 'social', title: 'Dinner out', text: 'Friends want dinner out.', catLine: 'Dinner out. Again?', choices: {
@@ -136,7 +136,7 @@ const EVENT_WORDS = [
 
   // Saturday
   { id: 'meetingTown', day: 'Saturday', slot: 'mistake', title: 'Meeting across town', text: 'Your group meets across town.', catLine: 'Across town? On a Saturday?', choices: {
-    full: { label: 'Grab', note: 'Fast and comfy', payLabel: 'Pay for the Grab' },
+    full: { label: 'Taxi', note: 'Fast and comfy', payLabel: 'Pay for the taxi' },
     cheap: { label: 'Bus', note: 'Tiring', payLabel: 'Pay for the bus', bargainLabel: 'Take the bus' },
     free: { label: 'Skip it', note: 'Miss the meeting', freeLine: 'Free. Your group chat will remember this.' } } },
   { id: 'futsal', day: 'Saturday', slot: 'social', title: 'Futsal', text: 'Friends booked a court.', catLine: 'Futsal. Who pays for the court?', choices: {
