@@ -175,3 +175,4 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D16 | 6:27 PM | Friday receipt screen: `--color-sky` background, `--color-ink` title, normal focus outline. DESIGN-SYSTEM.md updated | Owner's design decision |
 | D17 | 6:32 PM | Visitor limit raised from 20 to 60 requests per 10 minutes | Room for judges and testers who replay several runs |
 | D18 | 6:20 PM | Correction, no decision change: the agent wrote estimated times on D13 to D17. Times from the commits: D13 6:10 PM, D14 6:17 PM, D15 6:18 PM, D16 6:19 PM, D17 6:19 PM | The log is append-only, so the wrong rows stay and this row corrects them |
+| D19 | 6:30 PM | Replaces D15. If there is no valid reply after 2 seconds, or the first call fails sooner, send one identical backup request; use the first valid reply and cancel the other. Two calls at most, 5.5-second total kept. Log only the failure type and Google's status code | About 1 in 8 calls hit the 5.5-second limit |

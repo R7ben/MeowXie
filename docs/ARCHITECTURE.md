@@ -150,7 +150,7 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 
 - Look prices up on the server from the choice. Don't trust a price sent by the browser.
 - `rules.js` then applies the "Code has the final say" table in MEOWXIE.md.
-- Don't log what players type. Log only the failure type and Google's status code (D15).
+- Don't log what players type. Log only the failure type and Google's status code (D19).
 
 ### Environment variables
 | Name | Purpose |
@@ -164,9 +164,10 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 
 | What fails | What the player sees | What the code does |
 |---|---|---|
+| AI slow (no valid reply after 2 seconds) or first call fails | Usually nothing | Send one identical backup request; use the first valid reply and cancel the other. Two calls at most, inside the 5.5-second total (D19) |
 | AI takes over 6 seconds | Offline cat | Cancel the request, use the fallback |
 | AI returns bad JSON | Offline cat | Function returns 502, browser uses the fallback |
-| Rate limit or quota reached | Offline cat | One retry on 429, 500 or 503, only if it fits inside the 5.5-second total (D15). Then the fallback |
+| Rate limit or quota reached | Offline cat | Covered by the backup request below. Then the fallback |
 | Key missing or wrong | Offline cat | Function returns 500 without details |
 | Player offline | Offline cat | Fetch error uses the fallback |
 | Google Fonts blocked | Plain monospace text | Font stack falls back |
@@ -203,7 +204,7 @@ Fallback verdict: price of RM10 or less is approved, above that is bargained. Tr
 | Streaming the reply | It's one or two sentences |
 | Caching AI replies | Replies depend on what each player types |
 | Server-side game state | Players can edit their own game in browser tools. It only affects them |
-| More than one retry on the AI call | They'd make the player wait. One retry inside the 5.5-second limit is allowed (D15) |
+| More than two calls per argument | They'd make the player wait and use quota. One backup request inside the 5.5-second limit is allowed (D19) |
 | Fixed events and prices | Keeps the balance tested |
 | Strong rate limiting | A basic per-visitor limit is enough tonight. Also set a spending or quota limit with the provider |
 

@@ -9,8 +9,8 @@ const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_BODY_BYTES = 4096;
 const MAX_HISTORY = 6;
 const PROVIDER_TIMEOUT_MS = 5500;     // the browser gives up at 6 seconds
-const RETRY_STATUSES = [429, 500, 503];
-const MIN_RETRY_MS = 1500;           // retry only if this much of the time limit is left
+const BACKUP_AFTER_MS = 2000;        // no valid reply by then: send one identical backup request
+const MAX_CALLS = 2;
 const REPLY_MAX = 200;
 const VERDICTS = ['approve', 'bargain', 'refuse'];
 const QUALITIES = ['good', 'weak'];
@@ -222,6 +222,85 @@ function checkOutput(text, history) {
   };
 }
 
+// One call to Gemini. Resolves with a checked verdict, or rejects with { type, status }.
+async function callGemini(model, key, payload, history, signal) {
+  let providerRes;
+  try {
+    providerRes = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: payload,
+      signal
+    });
+  } catch (err) {
+    throw { type: err?.name === 'AbortError' ? 'aborted' : 'network', status: null };
+  }
+  if (!providerRes.ok) {
+    providerRes.body?.cancel().catch(() => {});   // drop the error body unread
+    throw { type: 'provider_status', status: providerRes.status };
+  }
+  let data;
+  try {
+    data = JSON.parse(await providerRes.text());  // the full body is read inside the time limit
+  } catch (err) {
+    throw { type: err?.name === 'AbortError' ? 'aborted' : 'bad_json', status: providerRes.status };
+  }
+  const parts = data?.candidates?.[0]?.content?.parts;
+  const text = Array.isArray(parts) ? parts.filter((p) => !p.thought).map((p) => p.text || '').join('') : '';
+  const verdict = checkOutput(text, history);
+  if (!verdict) throw { type: 'bad_output', status: providerRes.status };
+  return verdict;
+}
+
+// Sends the request; if there is no valid reply after BACKUP_AFTER_MS, or the first
+// call fails sooner, sends one identical backup. The first valid reply wins and the
+// other call is cancelled. Everything stays inside PROVIDER_TIMEOUT_MS.
+// Resolves with { verdict } or { error: 502 | 504 }.
+function askGemini(model, key, payload, history) {
+  return new Promise((resolve) => {
+    const calls = [];
+    let settled = false;
+    let failures = 0;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(limitTimer);
+      clearTimeout(backupTimer);
+      calls.forEach((c) => c.abort());
+      resolve(result);
+    };
+
+    const launch = () => {
+      if (settled || calls.length >= MAX_CALLS) return;
+      const controller = new AbortController();
+      calls.push(controller);
+      callGemini(model, key, payload, history, controller.signal).then(
+        (verdict) => finish({ verdict }),
+        (err) => {
+          if (settled) return;                     // cancelled after another call won
+          logFailure(err.type, err.status);
+          failures++;
+          if (calls.length < MAX_CALLS) launch();  // first call failed early: backup now
+          else if (failures >= calls.length) finish({ error: 502 });
+        }
+      );
+    };
+
+    const limitTimer = setTimeout(() => {
+      logFailure('timeout', null);
+      finish({ error: 504 });
+    }, PROVIDER_TIMEOUT_MS);
+    const backupTimer = setTimeout(() => {
+      if (settled || calls.length >= MAX_CALLS) return;
+      logFailure('slow_first_reply', null);
+      launch();
+    }, BACKUP_AFTER_MS);
+
+    launch();
+  });
+}
+
 // ---------- Handler ----------
 
 export default async function handler(req, res) {
@@ -254,47 +333,10 @@ export default async function handler(req, res) {
     }
   });
 
-  // One time limit covers everything: both attempts, headers and the full reply body.
-  const started = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-  let data;
-  try {
-    for (let attempt = 1; ; attempt++) {
-      const providerRes = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: payload,
-        signal: controller.signal
-      });
-      if (providerRes.ok) {
-        const raw = await providerRes.text();   // still inside the time limit
-        try { data = JSON.parse(raw); } catch {
-          logFailure('bad_json', providerRes.status);
-          return send(res, 502, { error: 'bad_provider_reply' });
-        }
-        break;
-      }
-      providerRes.body?.cancel().catch(() => {});   // drop the error body unread
-      const left = PROVIDER_TIMEOUT_MS - (Date.now() - started);
-      const retry = attempt === 1 && RETRY_STATUSES.includes(providerRes.status) && left >= MIN_RETRY_MS;
-      logFailure(retry ? 'provider_status_retrying' : 'provider_status', providerRes.status);
-      if (!retry) return send(res, 502, { error: 'provider_error' });
-    }
-  } catch (err) {
-    const timedOut = err?.name === 'AbortError';
-    logFailure(timedOut ? 'timeout' : 'network');
-    return send(res, timedOut ? 504 : 502, { error: 'provider_unavailable' });
-  } finally {
-    clearTimeout(timer);
+  const result = await askGemini(model, key, payload, request.history);
+  if (result.error) {
+    return send(res, result.error, { error: result.error === 504 ? 'provider_unavailable' : 'provider_error' });
   }
-  const parts = data?.candidates?.[0]?.content?.parts;
-  const text = Array.isArray(parts) ? parts.filter((p) => !p.thought).map((p) => p.text || '').join('') : '';
-  const verdict = checkOutput(text, request.history);
-  if (!verdict) {
-    logFailure('bad_output', 200);
-    return send(res, 502, { error: 'bad_provider_reply' });
-  }
-
+  const verdict = result.verdict;
   return send(res, 200, verdict);
 }
