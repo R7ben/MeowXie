@@ -163,13 +163,29 @@ function render() {
 }
 
 function renderStart() {
-  const holder = $('start-cat');
-  holder.replaceChildren(drawCat('suspicious', 270));
+  fitStartCat();
   const scene = $('start-scene');
   if (!scene.querySelector('.skyline')) {
     scene.prepend(document.querySelector('#screen-day .skyline').cloneNode(true));
   }
 }
+
+// 270px cat on tall screens; 150px when the big cat would push Start below the fold.
+function fitStartCat() {
+  const holder = $('start-cat');
+  holder.replaceChildren(drawCat('suspicious', 270));
+  if (document.documentElement.scrollHeight > window.innerHeight) {
+    holder.replaceChildren(drawCat('suspicious', 150));
+  }
+}
+
+window.addEventListener('resize', () => {
+  if (state.phase === 'start') fitStartCat();
+});
+// Web fonts can change the height after the first draw, so measure again.
+document.fonts?.ready.then(() => {
+  if (state.phase === 'start') fitStartCat();
+});
 
 // ---------- Day screen ----------
 
