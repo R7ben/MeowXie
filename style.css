@@ -181,7 +181,11 @@ h1:focus, h2:focus { outline: none; }
   box-shadow: 0 -4px 0 var(--ink), inset 0 4px 0 var(--paper), inset 0 -5px 0 var(--panel-edge);
 }
 .title { font-size: 31px; }
-.title + p { margin-top: -6px; }
+.title + p, .title-row + p { margin-top: -6px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.btn-help { flex: none; width: 44px; min-height: 44px; margin: 3px; padding: 0 0 4px; border: 0; font-size: 30px; line-height: 1; cursor: pointer; background: var(--hud); box-shadow: var(--frame), inset 0 -4px 0 var(--hud-edge); }
+.btn-help:hover { background: var(--white); }
+.btn-help[aria-expanded="true"] { background: var(--gold); box-shadow: var(--frame), inset 0 -4px 0 var(--gold-dark); }
 .muted { color: var(--muted); font-size: 21px; }
 .choices { display: flex; flex-direction: column; gap: 9px; }
 .choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 5px 14px 8px; text-align: left; background: var(--paper); box-shadow: var(--frame), inset 0 -4px 0 #EBD7B4; font-size: 27px; }

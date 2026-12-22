@@ -288,11 +288,73 @@ function renderTags() {
   if (v.offline) tags.appendChild(el('span', 'tag tag-offline', 'Offline cat'));
 }
 
-function title(text) {
+// With a help kind ('meal', 'event' or 'verdict'), the title gets a "?" button beside it.
+function title(text, help) {
   const h = el('h2', 'title', text);
   h.tabIndex = -1;
   h.dataset.title = '';
-  return h;
+  if (!help) return h;
+  const row = el('div', 'title-row');
+  const q = button('btn-help', '?', (e) => togglePanel(e.currentTarget, () => helpFor(help)), 'help');
+  q.setAttribute('aria-label', 'Help');
+  q.setAttribute('aria-haspopup', 'dialog');
+  q.setAttribute('aria-expanded', 'false');
+  row.append(h, q);
+  return row;
+}
+
+// ---------- Help panel content ----------
+
+const HELP = {
+  coins: 'Coins show the cost. More coins means more expensive.',
+  tiring: '"Tiring" means it uses energy. No energy means you collapse.',
+  days: 'Green days are safe. Red days mean you run out.',
+  reason: 'Paid choices need a reason. Specific, honest reasons work best.',
+  repeat: 'Repeating an excuse lowers her trust, and she gets stricter.'
+};
+
+// One plain line per choice. Describes it; never says which one is best.
+function choiceLine(item, needsReason) {
+  const parts = [item.price === 0 ? 'free' : COIN_LABELS[item.coins].toLowerCase()];
+  if (item.energy > 0) parts.push(item.energy >= 25 ? 'gives a lot of energy' : 'gives some energy');
+  if (item.energy < 0) parts.push('tiring');
+  if (item.id === 'skip') parts.push('no energy');
+  if (item.role === 'enough') parts.push('rest tonight');
+  if (needsReason && item.price > 0) parts.push('needs a reason');
+  return `${item.label}: ${parts.join(', ')}.`;
+}
+
+function list(lines) {
+  const ul = el('ul');
+  for (const line of lines) ul.appendChild(el('li', '', line));
+  return ul;
+}
+
+function helpFor(kind) {
+  let general = [];
+  let here = [];
+  if (kind === 'meal') {
+    general = [HELP.coins, HELP.tiring];
+    here = MEALS.map((m) => choiceLine(m, false));
+  } else if (kind === 'event') {
+    general = [HELP.coins, HELP.tiring, HELP.days, HELP.reason, HELP.repeat];
+    here = eventFor(state, state.dayIndex).choices.map((c) => choiceLine(c, true));
+  } else {
+    general = [HELP.reason, HELP.repeat];
+    const choice = findChoice(state, state.dayIndex, state.selectedChoiceId);
+    const v = state.currentVerdict.verdict;
+    if (v === 'approve') here = [`${choice.payLabel}: you buy it and the day goes on.`];
+    if (v === 'bargain') {
+      const cheaper = cheaperOption(state, state.dayIndex, choice);
+      here = [`${cheaper.bargainLabel}: you take the cheaper one she offered.`,
+        `No deal: ${choice.label} is locked for today, and you pick again.`];
+    }
+    if (v === 'refuse') here = [`Pick something else: ${choice.label} is locked for today.`];
+  }
+  return {
+    heading: 'Help',
+    nodes: [el('h3', '', 'Good to know'), list(general), el('h3', '', 'On this screen'), list(here)]
+  };
 }
 
 function choiceButton(item, { selected, disabled, note, onClick }) {
@@ -312,7 +374,7 @@ function choiceButton(item, { selected, disabled, note, onClick }) {
 
 // Meal
 function renderMeal(content) {
-  content.appendChild(title(`${state.days[state.dayIndex]}: time to eat`));
+  content.appendChild(title(`${state.days[state.dayIndex]}: time to eat`, 'meal'));
   const list = el('div', 'choices');
   for (const meal of MEALS) {
     const affordable = canAfford(state.money, meal);
@@ -345,7 +407,7 @@ function eatMeal() {
 function renderEvent(content) {
   const event = eventFor(state, state.dayIndex);
   const waiting = state.phase === 'waiting';
-  content.appendChild(title(event.title));
+  content.appendChild(title(event.title, 'event'));
   content.appendChild(el('p', '', event.text));
 
   // A "big button" choice (the last day's Enough) is never a choice button: it is
@@ -564,7 +626,7 @@ async function argue() {
 function renderVerdict(content) {
   const v = state.currentVerdict;
   const choice = findChoice(state, state.dayIndex, state.selectedChoiceId);
-  content.appendChild(title(`${choice.label}: her verdict`));
+  content.appendChild(title(`${choice.label}: her verdict`, 'verdict'));
   content.appendChild(el('p', `stamp stamp-${v.verdict}`, STAMP[v.verdict]));
   const card = el('div', 'quote-card');
   card.appendChild(el('p', 'muted', 'You said:'));
