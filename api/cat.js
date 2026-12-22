@@ -5,11 +5,13 @@
 import { DAYS, EVENTS, LIMITS } from '../src/data.js';
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_BACKUP_MODEL = 'gemini-3.1-flash-lite';
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_BODY_BYTES = 4096;
 const MAX_HISTORY = 6;
-const PROVIDER_TIMEOUT_MS = 5500;     // the browser gives up at 6 seconds
-const BACKUP_AFTER_MS = 2000;        // no valid reply by then: send one identical backup request
+const PROVIDER_TIMEOUT_MS = 7500;     // the browser gives up at 8 seconds
+const BACKUP_AFTER_MS = 1500;        // no valid reply by then: ask the backup model
+const BACKUP_NOW = ['429', '500', '503', 'bad_json', 'bad_output'];  // early failures that start the backup at once
 const MAX_CALLS = 2;
 const REPLY_MAX = 200;
 const VERDICTS = ['approve', 'bargain', 'refuse'];
@@ -252,11 +254,12 @@ async function callGemini(model, key, payload, history, signal) {
   return verdict;
 }
 
-// Sends the request; if there is no valid reply after BACKUP_AFTER_MS, or the first
-// call fails sooner, sends one identical backup. The first valid reply wins and the
-// other call is cancelled. Everything stays inside PROVIDER_TIMEOUT_MS.
+// Asks the main model. If there is no valid reply after BACKUP_AFTER_MS, or the main
+// call fails sooner with 429, 500, 503 or an unusable reply, sends the same request to
+// the backup model. The first valid reply wins and the other call is cancelled; if one
+// call fails, it keeps waiting for the other. Everything stays inside PROVIDER_TIMEOUT_MS.
 // Resolves with { verdict } or { error: 502 | 504 }.
-function askGemini(model, key, payload, history) {
+function askGemini(models, key, payload, history) {
   return new Promise((resolve) => {
     const calls = [];
     let settled = false;
@@ -274,15 +277,17 @@ function askGemini(model, key, payload, history) {
     const launch = () => {
       if (settled || calls.length >= MAX_CALLS) return;
       const controller = new AbortController();
+      const model = models[calls.length];
       calls.push(controller);
       callGemini(model, key, payload, history, controller.signal).then(
         (verdict) => finish({ verdict }),
         (err) => {
-          if (settled) return;                     // cancelled after another call won
+          if (settled) return;                     // cancelled after the other call won
           logFailure(err.type, err.status);
           failures++;
-          if (calls.length < MAX_CALLS) launch();  // first call failed early: backup now
-          else if (failures >= calls.length) finish({ error: 502 });
+          const early = BACKUP_NOW.includes(String(err.status)) || BACKUP_NOW.includes(err.type);
+          if (calls.length < MAX_CALLS && early) launch();
+          else if (calls.length === MAX_CALLS && failures >= MAX_CALLS) finish({ error: 502 });
         }
       );
     };
@@ -320,6 +325,7 @@ export default async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return send(res, 500, { error: 'server_error' });
   const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const backupModel = (process.env.GEMINI_BACKUP_MODEL || DEFAULT_BACKUP_MODEL).trim();
 
   const payload = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -333,7 +339,7 @@ export default async function handler(req, res) {
     }
   });
 
-  const result = await askGemini(model, key, payload, request.history);
+  const result = await askGemini([model, backupModel], key, payload, request.history);
   if (result.error) {
     return send(res, result.error, { error: result.error === 504 ? 'provider_unavailable' : 'provider_error' });
   }

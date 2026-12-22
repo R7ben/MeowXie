@@ -17,7 +17,7 @@ To run with the AI, use the Vercel CLI (`vercel dev`) with `GEMINI_API_KEY` set 
 ## Status
 
 - The full game loop works: three days, meals, events, what-if preview, arguing, verdicts, Friday receipt and collapse.
-- Meowxie's verdicts come from the Gemini API through one serverless function, `api/cat.js` (default model `gemini-3.5-flash-lite`, set with `GEMINI_MODEL`). Plain code checks every verdict and controls all money, energy and score.
+- Meowxie's verdicts come from the Gemini API through one serverless function, `api/cat.js` (main model `gemini-3.5-flash-lite`, backup `gemini-3.1-flash-lite`; set with `GEMINI_MODEL` and `GEMINI_BACKUP_MODEL`). Plain code checks every verdict and controls all money, energy and score.
 - If the AI fails or takes over six seconds, a clearly labelled "Offline cat" answers. See `SHORTCUTS.md`.
 
 ## Built with

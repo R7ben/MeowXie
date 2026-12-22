@@ -346,7 +346,7 @@ If code changes the verdict, show the canned line for the new verdict so the wor
 **Accepting a bargain** charges the cheaper option straight away, including its energy cost, with no second argument.
 
 ### If the AI fails
-Stop waiting after 6 seconds, or on any error or bad JSON. Then:
+The server asks `gemini-3.5-flash-lite`; if there is no valid reply after 1.5 seconds, or it fails sooner with 429, 500, 503 or an unusable reply, it sends the same request to the backup model `gemini-3.1-flash-lite` and uses the first valid reply. Both replies get the same checks. The server stops after 7.5 seconds and the browser after 8 seconds, or on any error or bad JSON. Then:
 - RM10 or less: approve. Above RM10: bargain.
 - Trust doesn't change.
 - Use a canned line and show a small "Offline cat" label. Being honest about it keeps it from counting as fake AI.
@@ -393,7 +393,7 @@ Stop waiting after 6 seconds, or on any error or bad JSON. Then:
 | Front end | HTML, CSS, plain JavaScript |
 | Hosting | Vercel |
 | AI call | One serverless function, `/api/cat` |
-| AI model | `UNKNOWN: need the provider and key`. Gemini is the suggestion |
+| AI model | Gemini `gemini-3.5-flash-lite`, backup `gemini-3.1-flash-lite` (D21) |
 | Database, login | None |
 
 ```
@@ -565,7 +565,7 @@ Only submit claims that are true in the final build.
 | Risk | Plan |
 |---|---|
 | Time runs out | Ship three days with simple visuals. Cut polish, not the loop |
-| AI is slow or down | 6-second limit, then the offline cat |
+| AI is slow or down | Backup model after 1.5 seconds, 8-second limit, then the offline cat |
 | Cat always approves or always refuses | Test 5 good and 5 weak reasons, then adjust the prompt |
 | Deployment fails | Check the environment variable, redeploy, or roll back |
 | Late bug | Return to the last working deployment; no new features after 6:30 PM |

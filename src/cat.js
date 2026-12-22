@@ -1,10 +1,10 @@
 // Asks Meowxie for a verdict through /api/cat.
-// Gives up after 6 seconds, or on any error or bad reply, and returns the
+// Gives up after 8 seconds, or on any error or bad reply, and returns the
 // labelled offline cat instead (ARCHITECTURE.md section 6).
 
 import { fallbackVerdict } from './rules.js';
 
-const TIMEOUT_MS = 6000;
+const TIMEOUT_MS = 8000;
 const VERDICTS = ['approve', 'bargain', 'refuse'];
 const QUALITIES = ['good', 'weak'];
 

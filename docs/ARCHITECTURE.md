@@ -27,7 +27,7 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 | Fonts | Press Start 2P, VT323 from Google Fonts | Pixel look, one link tag |
 | Hosting | Vercel | Serves the files and the function together |
 | Server | One serverless function, Node.js | Only needed to hide the key |
-| AI | Gemini API, **to be confirmed** | Suggested. Provider sits in one file, so it can be swapped |
+| AI | Gemini API: `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup (D21) | Provider sits in one file, so it can be swapped |
 | Database | None | Nothing needs saving |
 
 **Before writing `api/cat.js`, read the provider's current official docs** for the endpoint, model name and JSON output option. Don't write them from memory.
@@ -43,7 +43,7 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 ├── src/
 │   ├── data.js         Days, prices, points, canned lines
 │   ├── rules.js        Pure game maths
-│   ├── cat.js          Calls /api/cat, 6-second limit, fallback
+│   ├── cat.js          Calls /api/cat, 8-second limit, fallback
 │   ├── sprite.js       Draws the cat for a mood
 │   └── main.js         State, rendering, clicks
 ├── api/
@@ -156,7 +156,8 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 | Name | Purpose |
 |---|---|
 | `GEMINI_API_KEY` | Secret. Set in Vercel only |
-| `GEMINI_MODEL` | Model name, taken from the official docs |
+| `GEMINI_MODEL` | Main model. Default `gemini-3.5-flash-lite` |
+| `GEMINI_BACKUP_MODEL` | Backup model. Default `gemini-3.1-flash-lite` |
 
 ---
 
@@ -164,10 +165,10 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 
 | What fails | What the player sees | What the code does |
 |---|---|---|
-| AI slow (no valid reply after 2 seconds) or first call fails | Usually nothing | Send one identical backup request; use the first valid reply and cancel the other. Two calls at most, inside the 5.5-second total (D19) |
-| AI takes over 6 seconds | Offline cat | Cancel the request, use the fallback |
+| Main model slow (no valid reply after 1.5 seconds), or fails sooner with 429, 500, 503 or an unusable reply | Usually nothing | Send the same request to the backup model. Use the first valid reply and cancel the other; if one fails, keep waiting for the other. Two calls at most, same output checks for both (D21) |
+| No valid reply within 7.5 seconds on the server, or 8 seconds in the browser | Offline cat | Cancel the requests, use the fallback |
 | AI returns bad JSON | Offline cat | Function returns 502, browser uses the fallback |
-| Rate limit or quota reached | Offline cat | Covered by the backup request below. Then the fallback |
+| Rate limit or quota reached | Offline cat | Covered by the backup model above. Then the fallback |
 | Key missing or wrong | Offline cat | Function returns 500 without details |
 | Player offline | Offline cat | Fetch error uses the fallback |
 | Google Fonts blocked | Plain monospace text | Font stack falls back |
@@ -187,7 +188,7 @@ Fallback verdict: price of RM10 or less is approved, above that is bargained. Tr
 | Images | 0 files. The cat and coins are inline SVG |
 | Game usable on a normal phone connection | Under 2 seconds |
 | Response to a tap | Under 100 ms, except the AI |
-| AI reply | 6-second hard limit |
+| AI reply | 7.5-second limit on the server, 8-second hard limit in the browser |
 | AI calls per run | About 3. One per argument, never on typing or preview |
 | Animation | `transform` and `opacity` only |
 
@@ -204,7 +205,7 @@ Fallback verdict: price of RM10 or less is approved, above that is bargained. Tr
 | Streaming the reply | It's one or two sentences |
 | Caching AI replies | Replies depend on what each player types |
 | Server-side game state | Players can edit their own game in browser tools. It only affects them |
-| More than two calls per argument | They'd make the player wait and use quota. One backup request inside the 5.5-second limit is allowed (D19) |
+| More than two calls per argument | They'd make the player wait and use quota. One call to the backup model inside the 7.5-second limit is allowed (D21) |
 | Fixed events and prices | Keeps the balance tested |
 | Strong rate limiting | A basic per-visitor limit is enough tonight. Also set a spending or quota limit with the provider |
 

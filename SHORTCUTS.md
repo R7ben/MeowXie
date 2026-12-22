@@ -4,9 +4,9 @@ Everything here is a deliberate shortcut. If a judge asks "what is simplified?",
 
 | Shortcut | Where | Why |
 |---|---|---|
-| When the AI fails, is slow (over 6 seconds) or returns a bad reply, the **Offline cat** answers with a canned line and the "Offline cat" label | `src/cat.js` | Keeps the run playable; labelled so it is never passed off as AI |
+| When the AI fails, is slow (over 8 seconds) or returns a bad reply, the **Offline cat** answers with a canned line and the "Offline cat" label | `src/cat.js` | Keeps the run playable; labelled so it is never passed off as AI |
 | Per-visitor limit is in memory on each server instance (60 requests per 10 minutes per IP). It resets when the instance restarts | `api/cat.js` | Basic limit is enough tonight (ARCHITECTURE.md section 8). Also set a quota limit with the provider |
-| If there is no valid AI reply after 2 seconds, or the first call fails sooner, one identical backup request is sent; the first valid reply wins and the other is cancelled. Two calls at most, inside the 5.5-second total. Failures log only their type and Google's status code | `api/cat.js` | About 1 in 8 calls was slow or got a temporary 503 |
+| If the main model has no valid reply after 1.5 seconds, or fails sooner with 429, 500, 503 or an unusable reply, the same request goes to a backup model; the first valid reply wins and the other is cancelled. Two calls at most, inside a 7.5-second total. Failures log only their type and Google's status code | `api/cat.js` | The main model is sometimes slow or returns a temporary 503 |
 | The JSON schema uses the word "none" instead of null for `remembered_day`; the server turns it back into null | `api/cat.js` | Avoids relying on nullable types in the schema |
 | An AI reply that contains a digit is replaced by the canned line for its verdict | `src/rules.js` | No digits in the interface (D7) |
 | `package.json` exists only to set `"type": "module"`, so the function can import prices from `src/data.js`. No dependencies | `package.json` | One source of truth for prices |
