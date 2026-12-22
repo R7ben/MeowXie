@@ -2,7 +2,7 @@
 // Every function returns new values and never changes its inputs.
 
 import {
-  WEEKDAYS, RUN_DAYS, SLOTS, START, LIMITS, TRUST, VERDICT_RULES, MEALS, EVENTS, CANNED,
+  WEEKDAYS, RUN_DAYS, SLOTS, START, LIMITS, TRUST, VERDICT_RULES, MEALS, EVENTS, CANNED, CUSTOM_SIZES,
   RANKS, MONEY_WORDS, MAX_COINS, END_OF_DAY_LABEL
 } from './data.js';
 
@@ -27,6 +27,7 @@ export function newRun(startWeekday) {
     trust: START.trust,
     points: START.points,
     selectedChoiceId: null,
+    customChoice: null,       // the player's own item, while it is being argued
     lockedChoiceIds: [],
     currentVerdict: null,
     history: [],
@@ -40,7 +41,19 @@ export function eventFor(state, dayIndex) {
 }
 
 export function findChoice(state, dayIndex, id) {
+  if (id === 'custom') return state.customChoice || null;
   return eventFor(state, dayIndex).choices.find((c) => c.id === id) || null;
+}
+
+// The player's own item as a choice. Returns null for an empty name or unknown size.
+export function customChoice(text, sizeId) {
+  const size = CUSTOM_SIZES.find((s) => s.id === sizeId);
+  const label = String(text ?? '').trim();
+  if (!size || !label) return null;
+  return {
+    id: 'custom', role: 'custom', custom: true, sizeId: size.id, label, note: size.label,
+    price: size.price, energy: 0, points: 0, coins: size.coins, cheaperId: null, payLabel: 'Buy it'
+  };
 }
 
 // Any meal or event choice, by id.
@@ -77,7 +90,7 @@ export function applyChoice(state, item) {
     points: state.points + item.points,
     ledger: [...state.ledger, {
       day: state.days[state.dayIndex], id: item.id, role: item.role || null, label: item.label,
-      money: -item.price, energy: item.energy
+      money: -item.price, energy: item.energy, coins: item.coins ?? 0
     }]
   };
 }
@@ -104,6 +117,7 @@ export function startNextDay(state) {
     phase: 'meal',
     dayIndex: state.dayIndex + 1,
     selectedChoiceId: null,
+    customChoice: null,
     lockedChoiceIds: [],
     currentVerdict: null
   };
@@ -196,7 +210,7 @@ export function spendingByDay(state) {
     const lines = state.ledger.filter((l) => l.day === day && l.id !== 'endOfDay');
     const coins = lines.reduce((sum, l) => {
       const item = findItem(l.id);
-      return sum + (item ? item.coins : 0);
+      return sum + (l.coins ?? (item ? item.coins : 0));
     }, 0);
     return { day, labels: lines.map((l) => l.label), coins: Math.min(MAX_COINS, coins) };
   }).filter((d) => d.labels.length > 0);

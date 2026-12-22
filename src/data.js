@@ -186,6 +186,16 @@ export const EVENTS = EVENT_WORDS.map((e) => ({
   }))
 }));
 
+// "Something else is tempting me" (days 1 and 2). The player names it; the size sets the price.
+// No cheaper option, no energy, no points.
+export const CUSTOM_MAX = 40;
+export const CUSTOM_DAYS = 2;   // offered on the first two days of a run
+export const CUSTOM_SIZES = [
+  { id: 'small', label: 'Small', price: 6, coins: 1 },
+  { id: 'medium', label: 'Medium', price: 12, coins: 3 },
+  { id: 'big', label: 'Big', price: 20, coins: 4 }
+];
+
 // What the cat says about a skipped meal
 export const FREE_LINES = {
   skip: "You're running on nothing."

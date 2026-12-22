@@ -2,10 +2,11 @@
 // Player text and cat replies are only ever shown with textContent.
 
 import {
-  START, LIMITS, MEALS, SLOTS, FREE_LINES, CAT_LINES, STAMP, COIN_LABELS
+  START, LIMITS, MEALS, SLOTS, FREE_LINES, CAT_LINES, STAMP, COIN_LABELS, CANNED,
+  CUSTOM_MAX, CUSTOM_DAYS, CUSTOM_SIZES
 } from './data.js';
 import {
-  newRun, tillDay, eventFor, findChoice, findItem, findMeal, cheaperOption, canAfford, applyChoice,
+  newRun, tillDay, eventFor, findChoice, findItem, customChoice, findMeal, cheaperOption, canAfford, applyChoice,
   endDay, startNextDay, previewWeek, trustAfter, fallbackVerdict, finalVerdict,
   score, rankFor, moneyWords, spendingByDay, worstExcuse
 } from './rules.js';
@@ -32,7 +33,9 @@ function freshUi() {
   return {
     mealId: null,          // meal picked but not eaten yet
     draftReason: '',
-    argueOpen: false,      // Last day: "Argue to join anyway" opened the reason box
+    argueOpen: false,
+    customOpen: false,     // "Something else is tempting me" form is open
+    customText: '',      // Last day: "Argue to join anyway" opened the reason box
     prevDanger: [false, false, false]
   };
 }
@@ -462,8 +465,15 @@ function renderEvent(content) {
   if (!choice) {
     ui.prevDanger = [false, false, false];
     if (big) content.appendChild(bigButton());
+    if (state.dayIndex < CUSTOM_DAYS) {
+      if (ui.customOpen) content.appendChild(renderCustomForm());
+      else content.appendChild(button('btn-text', 'Something else is tempting me', () => {
+        ui.customOpen = true; render(); $('custom-input')?.focus();
+      }, 'custom-open'));
+    }
     return;
   }
+  if (choice.custom) content.appendChild(el('p', 'muted', `Your own item: ${choice.note}`));
 
   content.appendChild(renderPreview(choice));
 
@@ -484,7 +494,7 @@ function renderEvent(content) {
   }
 
   const change = button('btn-text', 'Change my mind', () => {
-    state = { ...state, selectedChoiceId: null };
+    state = { ...state, selectedChoiceId: null, customChoice: null };
     ui.draftReason = ''; ui.argueOpen = false;
     render();
   }, 'change');
@@ -514,6 +524,43 @@ function phoneMessage(event) {
   words.append(el('p', 'phone-from', from), el('p', 'phone-text', text));
   card.appendChild(words);
   return card;
+}
+
+// The player's own item: a name (up to CUSTOM_MAX characters) and a size.
+function renderCustomForm() {
+  const box = el('div', 'custom-box');
+  const label = el('label', 'budget-label', 'What do you want to buy?');
+  label.htmlFor = 'custom-input';
+  const input = el('input', 'reason-input');
+  input.id = 'custom-input';
+  input.type = 'text';
+  input.maxLength = CUSTOM_MAX;
+  input.autocomplete = 'off';
+  input.placeholder = 'Name it...';
+  input.value = ui.customText;
+  input.dataset.key = 'custom-input';
+  const msg = el('p', 'budget-msg');
+  msg.setAttribute('role', 'status');
+  input.addEventListener('input', () => { ui.customText = input.value.slice(0, CUSTOM_MAX); msg.textContent = ''; });
+  box.append(label, input, el('p', 'muted', 'How big is it?'));
+  const sizes = el('div', 'choices');
+  for (const size of CUSTOM_SIZES) {
+    const affordable = canAfford(state.money, size);
+    sizes.appendChild(choiceButton({ id: `size-${size.id}`, label: size.label, coins: size.coins }, {
+      selected: false,
+      disabled: !affordable,
+      note: affordable ? 'Pick this size' : "Can't afford",
+      onClick: () => {
+        const item = customChoice(ui.customText, size.id);
+        if (!item) { msg.textContent = 'Type what you want to buy first.'; input.focus(); return; }
+        state = { ...state, customChoice: item, selectedChoiceId: 'custom' };
+        ui.draftReason = ''; ui.customOpen = false;
+        render();
+      }
+    }));
+  }
+  box.append(sizes, msg, button('btn-text', 'Never mind', () => { ui.customOpen = false; render(); }, 'custom-cancel'));
+  return box;
 }
 
 function selectChoice(id) {
@@ -621,19 +668,24 @@ async function argue() {
   const choice = findChoice(state, state.dayIndex, state.selectedChoiceId);
   if (!reason || !choice || choice.price === 0) return;
 
-  const cheaper = cheaperOption(state, state.dayIndex, choice);
+  const cheaper = choice.custom ? null : cheaperOption(state, state.dayIndex, choice);
   const event = eventFor(state, state.dayIndex);
+  // A custom item goes as its own strict type: the server checks it and sets the price from the size.
+  const what = choice.custom
+    ? { custom: { item: choice.label, size: choice.sizeId } }
+    : { event_id: event.id, choice_id: choice.id };
   // The server looks up labels and prices from the ids; price is kept for the offline cat.
   const request = {
     day: state.days[state.dayIndex],
-    event_id: event.id,
-    choice_id: choice.id,
+    ...what,
     price: choice.price,
     money_left_after: state.money - choice.price,
     trust: state.trust,
     reason,
     history: state.history.slice(-6).map((h) => ({
-      day: h.day, event_id: h.eventId, choice_id: h.choiceId, reason: h.reason, verdict: h.verdict
+      day: h.day,
+      ...(h.custom ? { custom: h.custom } : { event_id: h.eventId, choice_id: h.choiceId }),
+      reason: h.reason, verdict: h.verdict
     }))
   };
 
@@ -649,6 +701,10 @@ async function argue() {
   }
   if (token !== runToken || state.phase !== 'waiting') return;   // the player quit while she was thinking
 
+  // The offline cat bargains above its limit; with nothing cheaper that becomes a refusal.
+  if (answer.offline && answer.verdict === 'bargain' && !cheaper) {
+    answer = { ...answer, verdict: 'refuse', reply: CANNED.refuse };
+  }
   const verdict = answer.offline ? answer : finalVerdict(answer, {
     price: choice.price,
     hasCheaper: Boolean(cheaper),
@@ -665,6 +721,7 @@ async function argue() {
     currentVerdict: { ...verdict, reason, trustChange: Math.sign(trust - trustBefore) },
     history: [...state.history, {
       day: state.days[state.dayIndex], eventId: event.id, choiceId: choice.id, choice: choice.label, reason,
+      custom: choice.custom ? { item: choice.label, size: choice.sizeId } : null,
       verdict: verdict.verdict, reasonQuality: verdict.reasonQuality
     }]
   };
@@ -711,7 +768,9 @@ function lockAndReturn(choice) {
     phase: 'event',
     selectedChoiceId: null,
     currentVerdict: null,
-    lockedChoiceIds: [...state.lockedChoiceIds, choice.id]
+    customChoice: null,
+    // A refused custom item isn't locked: the player just goes back to the event choices.
+    lockedChoiceIds: choice.custom ? state.lockedChoiceIds : [...state.lockedChoiceIds, choice.id]
   };
   ui.draftReason = ''; ui.argueOpen = false;
   render();
@@ -745,7 +804,8 @@ function renderResult(content) {
     if (effect) left.appendChild(el('span', 'muted', effect));
     li.appendChild(left);
     const item = findItem(l.id);
-    if (item) li.appendChild(coins(item.coins));
+    const count = l.coins ?? (item ? item.coins : null);
+    if (count !== null) li.appendChild(coins(count));
     lines.appendChild(li);
   }
   content.appendChild(lines);

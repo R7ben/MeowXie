@@ -226,6 +226,7 @@ h1:focus, h2:focus { outline: none; }
 .fill-energy { background: var(--energy); }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
+.custom-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin: 3px; background: var(--paper); box-shadow: var(--frame); }
 .reason { display: flex; flex-direction: column; gap: 5px; }
 .reason-row { display: flex; align-items: stretch; gap: 11px; }
 .reason-input { flex: 1; min-width: 0; min-height: 52px; margin: 3px; padding: 4px 12px; border: 0; background: var(--white); box-shadow: var(--frame); font-size: 25px; }
