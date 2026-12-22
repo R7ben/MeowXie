@@ -8,3 +8,6 @@ node_modules/
 .vercel/
 .DS_Store
 Thumbs.db
+
+# Not part of the repo (owner decision)
+Meowxie_Combined_Blueprint.md

@@ -226,7 +226,9 @@ export default async function handler(req, res) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  // The time limit covers the whole exchange: headers and the full reply body.
   let providerRes;
+  let data;
   try {
     providerRes = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
@@ -237,21 +239,24 @@ export default async function handler(req, res) {
         generationConfig: {
           responseMimeType: 'application/json',
           responseJsonSchema: RESPONSE_SCHEMA,
-          maxOutputTokens: 1024
+          maxOutputTokens: 1024,
+          // Lowest level this model supports (also its default, per Google's thinking guide)
+          thinkingConfig: { thinkingLevel: 'MINIMAL' }
         }
       }),
       signal: controller.signal
     });
+    if (!providerRes.ok) {
+      controller.abort();                  // drop the error body
+      return send(res, 502, { error: 'provider_error' });
+    }
+    const raw = await providerRes.text(); // still inside the time limit
+    try { data = JSON.parse(raw); } catch { return send(res, 502, { error: 'bad_provider_reply' }); }
   } catch (err) {
-    clearTimeout(timer);
     return send(res, err?.name === 'AbortError' ? 504 : 502, { error: 'provider_unavailable' });
+  } finally {
+    clearTimeout(timer);
   }
-  clearTimeout(timer);
-
-  if (!providerRes.ok) return send(res, 502, { error: 'provider_error' });
-
-  let data;
-  try { data = await providerRes.json(); } catch { return send(res, 502, { error: 'bad_provider_reply' }); }
   const parts = data?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts) ? parts.filter((p) => !p.thought).map((p) => p.text || '').join('') : '';
   const verdict = checkOutput(text, request.history);

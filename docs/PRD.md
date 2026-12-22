@@ -169,3 +169,4 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D10 | 6:00 PM | Start screen uses `--color-sky` with the skyline, windows and counter; `--color-ground` stays for the day screen | Answer to the agent's question on the start screen background |
 | D11 | 6:00 PM | Friday receipt shows the worst excuse only, no best excuse | Follows DESIGN-SYSTEM.md 3.13 |
 | D12 | 6:00 PM | On Friday the big "Enough" button is always visible, before and after tapping Join | Nobody should have to tap Join first to say no |
+| D13 | 6:15 PM | Keep `package.json`, containing only `"type": "module"` and no dependencies | Lets `api/cat.js` import prices from `src/data.js`, so prices have one source |
