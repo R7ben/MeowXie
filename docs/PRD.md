@@ -173,3 +173,4 @@ Never edit or delete a row. To change a decision, add a new row that says which 
 | D14 | 6:20 PM | Memory: `remembered_day` comes first in the schema; the prompt compares the reason with every history item, names the day on a repeat, and gives one repeat and one new-reason example. Code never sets the day itself | `remembered_day` was often empty when Thursday repeated Wednesday's excuse |
 | D15 | 6:25 PM | One retry on 429, 500 or 503, only if it fits inside the existing 5.5-second total. Log only the failure type and Google's status code. Replaces the "no retries" rule in ARCHITECTURE.md | Live tests hit temporary 503s from Google |
 | D16 | 6:27 PM | Friday receipt screen: `--color-sky` background, `--color-ink` title, normal focus outline. DESIGN-SYSTEM.md updated | Owner's design decision |
+| D17 | 6:32 PM | Visitor limit raised from 20 to 60 requests per 10 minutes | Room for judges and testers who replay several runs |

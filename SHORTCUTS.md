@@ -5,7 +5,7 @@ Everything here is a deliberate shortcut. If a judge asks "what is simplified?",
 | Shortcut | Where | Why |
 |---|---|---|
 | When the AI fails, is slow (over 6 seconds) or returns a bad reply, the **Offline cat** answers with a canned line and the "Offline cat" label | `src/cat.js` | Keeps the run playable; labelled so it is never passed off as AI |
-| Per-visitor limit is in memory on each server instance (20 requests per 10 minutes per IP). It resets when the instance restarts | `api/cat.js` | Basic limit is enough tonight (ARCHITECTURE.md section 8). Also set a quota limit with the provider |
+| Per-visitor limit is in memory on each server instance (60 requests per 10 minutes per IP). It resets when the instance restarts | `api/cat.js` | Basic limit is enough tonight (ARCHITECTURE.md section 8). Also set a quota limit with the provider |
 | The AI call retries once on 429, 500 or 503, only when at least 1.5 seconds of the 5.5-second limit are left. Failures log only their type and Google's status code | `api/cat.js` | Google sometimes returns 503 for a moment; one quick retry often succeeds |
 | The JSON schema uses the word "none" instead of null for `remembered_day`; the server turns it back into null | `api/cat.js` | Avoids relying on nullable types in the schema |
 | An AI reply that contains a digit is replaced by the canned line for its verdict | `src/rules.js` | No digits in the interface (D7) |

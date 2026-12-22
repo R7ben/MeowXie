@@ -17,7 +17,7 @@ const QUALITIES = ['good', 'weak'];
 
 // Basic per-visitor limit, kept in memory per function instance.
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX = 20;
+const RATE_MAX = 60;
 const visits = new Map();
 
 // System prompt: MEOWXIE.md section 9.
