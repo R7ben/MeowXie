@@ -10,7 +10,7 @@ Everything here is a deliberate shortcut. If a judge asks "what is simplified?",
 | The JSON schema uses the word "none" instead of null for `remembered_day`; the server turns it back into null | `api/cat.js` | Avoids relying on nullable types in the schema |
 | An AI reply that contains a digit is replaced by the canned line for its verdict | `src/rules.js` | The cat's replies contain no digits (D22) |
 | `package.json` exists only to set `"type": "module"`, so the function can import prices from `src/data.js`. No dependencies | `package.json` | One source of truth for prices |
-| Offline cat: RM10 or less is approved, above RM10 is bargained, trust doesn't change, canned lines only | `src/rules.js`, `src/data.js` | Fallback from ARCHITECTURE.md section 6 |
+| Offline cat: 10 units or less is approved, above that is bargained, trust doesn't change, canned lines only | `src/rules.js`, `src/data.js` | Fallback from ARCHITECTURE.md section 6 |
 | Three fixed events, fixed prices, fixed energy and points | `src/data.js` | Keeps the balance tested (MEOWXIE.md section 6) |
 | No saved progress. Refreshing restarts the run | `src/main.js` | A run takes minutes |
 | Trust is kept between 0 and 100 | `src/rules.js` | The trust meter is full at 100 |
@@ -18,6 +18,11 @@ Everything here is a deliberate shortcut. If a judge asks "what is simplified?",
 | The assumption line under the preview only names what is still ahead (no sharing line once day 2 is over, no line on day 3) | `src/main.js` | Keeps the line true on every day |
 | The start day is read once, from the device's local date, when Start is pressed. A run that goes past midnight keeps its days | `src/main.js` | Simple and predictable |
 | Every weekday uses the same three slot numbers; only the words change | `src/data.js` | Keeps the tested balance on every start day (D29) |
+| Money on screen is game units x budget / 35, rounded for display. It is a scale, not a currency conversion; exchange rates are never used | `src/money.js` | Same balance for every budget (D31) |
+| The currency is guessed from the browser's language region (for example en-IN gives INR); anything not in the list gives USD | `src/money.js` | No location access needed |
+| The AI sees prices as a rounded percentage of the starting budget | `api/cat.js` | No currency to confuse it (D32) |
+| Help lines for each choice are built from its coins and energy, not written by hand | `src/main.js` | Always matches the data, and never names the best answer |
+| The reminder uses the device's local clock time with no time zone, lasts 15 minutes and alerts at its start | `src/remind.js` | Rings at the chosen time wherever the player is |
 | Collapse screen: "What drained you?" lists the long days, then every skipped meal and tiring choice in order; the last one is marked "The last of it" | `src/main.js` | Simple, explainable list |
 | Receipt: spending per day is shown as the coins of everything bought that day, capped at four | `src/rules.js` | DESIGN-SYSTEM.md allows at most four coins in a row |
 | Receipt shows the worst excuse only (no "best excuse" line) | `src/main.js` | Follows DESIGN-SYSTEM.md 3.13 |

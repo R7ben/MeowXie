@@ -46,6 +46,8 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 │   ├── cat.js          Calls /api/cat, 8-second limit, fallback
 │   ├── sprite.js       Picks the cat image for a pose; black or ginger cat
 │   ├── music.js        Music track and the spinning disc
+│   ├── money.js        Budget and currency display (D31)
+│   ├── remind.js       "Remind me tomorrow" calendar file (D35)
 │   └── main.js         State, rendering, clicks
 ├── assets/
 │   ├── bg-*.png        Backgrounds: day, night, win, lost
@@ -65,7 +67,9 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 | `data.js` | Every price, energy change, point value and canned line | Logic |
 | `rules.js` | Pure functions: apply choice, end day, preview, final verdict, score | Page access, network calls |
 | `cat.js` (browser) | Fetch, timeout, picking the fallback | Prices, balances |
-| `main.js` | State, drawing, event handlers | Hard-coded game numbers |
+| `main.js` | State, drawing, event handlers, help panel | Hard-coded game numbers |
+| `money.js` | Budget, currency, region guess, money formatting | Game maths |
+| `remind.js` | Builds and saves the reminder calendar file | Notification permission |
 | `api/cat.js` | Key, prompt, provider call, validation | Balances or score |
 | `style.css` | Tokens and components from DESIGN-SYSTEM.md | Values that aren't in that file |
 
@@ -76,7 +80,7 @@ index.html + style.css + src/*.js  ->  api/cat.js (holds key) -> model
 ### Conventions
 | Thing | Rule |
 |---|---|
-| Money | Whole ringgit as an integer. Every price is a whole RM. Never a decimal |
+| Money | Whole game units as an integer; a run starts with 35. Never a decimal. The screen shows units x budget / 35 in the player's currency (`money.js`, D31) |
 | Energy, trust, points | Integers |
 | Fixed options | Set values from the lists below, never free text |
 | Names in code | `camelCase` in the browser, `snake_case` in the AI's JSON |
@@ -112,7 +116,7 @@ const MOOD    = ['suspicious', 'pleased', 'furious'];
 ### Choice (in `data.js`)
 ```js
 // Numbers come from SLOT_STATS, words from the weekday's event. Ids are "<eventId>.<role>".
-{ id: 'overslept.full', role: 'full', label: 'Grab', price: 14, energy: 0, points: 20, coins: 3,
+{ id: 'overslept.full', role: 'full', label: 'Taxi', price: 14, energy: 0, points: 20, coins: 3,
   cheaperId: 'overslept.cheap' }   // null if nothing is cheaper
 ```
 
@@ -120,7 +124,7 @@ const MOOD    = ['suspicious', 'pleased', 'furious'];
 |---|---|---|---|
 | Normal meal | 9 | 2 | none |
 | Cheap meal | 5 | 1 | none |
-| Grab | 14 | 3 | bus |
+| Taxi (was Grab) | 14 | 3 | bus |
 | Bus | 3 | 1 | none |
 | Full gift | 20 | 4 | shared gift |
 | Shared gift | 10 | 2 | none |
@@ -184,7 +188,7 @@ All other numbers come from MEOWXIE.md sections 6 and 7.
 | Double tap on Argue | One request | Button is disabled while waiting |
 | Page refreshed | Start screen | Accepted, see section 8 |
 
-Fallback verdict: price of RM10 or less is approved, above that is bargained. Trust doesn't change. Always show the "Offline cat" label.
+Fallback verdict: price of 10 units or less is approved, above that is bargained. Trust doesn't change. Always show the "Offline cat" label.
 
 ---
 
@@ -192,7 +196,7 @@ Fallback verdict: price of RM10 or less is approved, above that is bargained. Tr
 
 | Item | Limit |
 |---|---|
-| Our HTML, CSS and JavaScript together | 100 KB uncompressed (about 63 KB now) |
+| Our HTML, CSS and JavaScript together | 100 KB uncompressed (about 92 KB now) |
 | Libraries | 0 |
 | Images | 14 PNG files, about 350 KB in all. Coins, icons and paws are inline SVG |
 | Music | One MP3, about 2.1 MB. Loaded only when it plays (`preload="none"`), after the Start tap |

@@ -3,7 +3,7 @@
 > ## Standing rule: never invent a value.
 > Every colour, size, font, space, shadow and duration must come from this file. **If it isn't here, stop and ask.** Don't pick "something close".
 
-**Second rule: the cat's replies contain no digits** (D22). The top bar may show numbers; elsewhere use bars, coins, words and paw prints.
+**Second rule: the cat's replies contain no digits** (D22). The top bar and the start screen's budget line may show amounts (D31); elsewhere use bars, coins, words and paw prints.
 
 ---
 
@@ -269,6 +269,18 @@ Wed, Thu, Fri in the top bar. Padding 7px 9px, Label style. Today: `--color-acti
 | Under 45 | One | Barely made it |
 | 45 to 59 | Two | Survivor |
 | 60 or more | Three | Meowxie approves |
+
+### 3.14 Budget field (D31)
+Inside the start plate: "My budget for three days" label, a white text box with the pixel frame and a `--hud` currency list beside it. A wrong value shows a short `--red-dark` message under it and a red bottom edge on the box; Start then stays on the start screen and moves focus to the box.
+
+### 3.15 Panel and "?" button (D34)
+The panel is a `--paper` card with the pixel frame, fixed near the top and centred, at most 440px wide: title, body, full-width Close (main button). Only the body scrolls, so Close is always in view. The "?" is a 44px square `--hud` button beside the screen title; it turns gold while its panel is open. "How it works" uses the text button.
+
+### 3.16 Phone message (D35)
+A `--hud` card with the pixel frame and a small pixel phone icon (ink edge, `--join` screen). Sender in `--muted` small text, message below. It sits in the game panel under the event text and fades in once. It must never look like a system notification.
+
+### 3.17 Reminder (D35)
+On both end screens, beside the main button: a `--paper` card with "Reminder time", a time box (default 12:00) and the "Remind me tomorrow" text button. After saving, a short `--muted` line explains how to add it to a calendar.
 
 ---
 
