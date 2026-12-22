@@ -47,7 +47,7 @@ Example of a repeat: a history item has day "Monday" and reason "It's an
 emergency, I'm tired". Today's reason is "This is urgent, she's my best friend".
 Same main excuse (an emergency), so remembered_day is that item's day,
 "Monday", and the reply names Monday.
-Example of a new reason: a history item has day "Saturday" and reason "It's an
+Example of a new reason: a history item, on any day, has reason "It's an
 emergency, I'm tired". Today's reason is "She covered my lunch all month and I
 promised her a gift". A different, specific excuse, so remembered_day is "none".
 
