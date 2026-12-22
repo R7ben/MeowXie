@@ -117,7 +117,15 @@
         <div id="won-cat" class="end-cat"></div>
         <div id="receipt" class="receipt"></div>
       </div>
-      <button id="again-btn" class="btn-main" type="button">Play again</button>
+      <div class="end-actions">
+        <div class="remind">
+          <label class="remind-label" for="remind-time-won">Reminder time</label>
+          <input id="remind-time-won" class="remind-time" type="time" value="12:00">
+          <button class="btn-text remind-btn" type="button" data-remind="won">Remind me tomorrow</button>
+          <p class="remind-msg" role="status"></p>
+        </div>
+        <button id="again-btn" class="btn-main" type="button">Play again</button>
+      </div>
     </section>
 
     <!-- Screen 3b: Collapse -->
@@ -133,7 +141,15 @@
           </div>
         </div>
       </div>
-      <button id="retry-btn" class="btn-main" type="button">Try again</button>
+      <div class="end-actions">
+        <div class="remind">
+          <label class="remind-label" for="remind-time-lost">Reminder time</label>
+          <input id="remind-time-lost" class="remind-time" type="time" value="12:00">
+          <button class="btn-text remind-btn" type="button" data-remind="lost">Remind me tomorrow</button>
+          <p class="remind-msg" role="status"></p>
+        </div>
+        <button id="retry-btn" class="btn-main" type="button">Try again</button>
+      </div>
     </section>
 
   </main>

@@ -147,9 +147,35 @@ const EVENT_WORDS = [
     join: join('Pay to join'), enough: ENOUGH } }
 ];
 
+// In-game phone message shown when each event starts: [from, text].
+const PHONE = {
+  laundry: ['Roommate', 'Is that pile of clothes alive?'],
+  familyDinner: ['Mum', 'Dinner tonight. Bring a dish!'],
+  lateHangout: ['Friends', 'Staying out late tonight. You in?'],
+  heavyRain: ['Class group', 'Lecture started. Where are you?'],
+  projectSupplies: ['Project group', 'Who is buying the supplies?'],
+  gamingNight: ['Squad', 'Gaming cafe tonight. Coming?'],
+  reportPrint: ['Class group', 'Printed reports due this morning!'],
+  studyCafe: ['Study group', 'We are at the cafe. Join us?'],
+  committee: ['Committee', 'We need one more helper tonight!'],
+  overslept: ['Class group', 'Where are you? Class is starting.'],
+  movieNight: ['Friends', 'Movie tonight! Premium seats?'],
+  volunteer: ['Charity club', 'Can you help out tonight?'],
+  charger: ['Group chat', 'Hello? You stopped replying.'],
+  birthday: ['Birthday group', 'Everyone chip in for the gift!'],
+  openMic: ['Best friend', 'I am on stage tonight. Come watch?'],
+  shuttle: ['Class group', 'Shuttle left. Are you coming?'],
+  dinnerOut: ['Friends', 'Dinner out tonight?'],
+  clubEvent: ['Club', 'Going out after class. You in?'],
+  meetingTown: ['Project group', 'Meeting across town. On your way?'],
+  futsal: ['Futsal team', 'Court booked. Who is paying?'],
+  nightMarket: ['Friends', 'Night market tonight!']
+};
+
 // Joins the words with the slot numbers. Choice ids are "<eventId>.<role>".
 export const EVENTS = EVENT_WORDS.map((e) => ({
   id: e.id, day: e.day, slot: e.slot, title: e.title, text: e.text, catLine: e.catLine,
+  phone: PHONE[e.id],
   choices: SLOT_STATS[e.slot].map((s) => ({
     ...e.choices[s.role],
     id: `${e.id}.${s.role}`,

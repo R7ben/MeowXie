@@ -10,6 +10,7 @@ import {
   score, rankFor, moneyWords, spendingByDay, worstExcuse
 } from './rules.js';
 import { askCat } from './cat.js';
+import { reminderIcs, downloadIcs } from './remind.js';
 import { drawCat, currentCat, setCat } from './sprite.js';
 import { startMusic } from './music.js';
 import {
@@ -409,6 +410,7 @@ function renderEvent(content) {
   const waiting = state.phase === 'waiting';
   content.appendChild(title(event.title, 'event'));
   content.appendChild(el('p', '', event.text));
+  if (!state.selectedChoiceId && !waiting && event.phone) content.appendChild(phoneMessage(event));
 
   // A "big button" choice (the last day's Enough) is never a choice button: it is
   // always on screen as the big button, so nobody has to tap Join to say no.
@@ -467,6 +469,30 @@ function renderEvent(content) {
   }, 'change');
   change.disabled = waiting;
   content.appendChild(change);
+}
+
+// A message on the in-game phone when the event starts. Drawn in the game's own style.
+const PHONE_ROWS = [
+  '.KKKKK.',
+  'KSSSSSK',
+  'KSSSSSK',
+  'KSSSSSK',
+  'KSSSSSK',
+  'KSSSSSK',
+  'KSSSSSK',
+  'KKKKKKK',
+  'KKK.KKK',
+  '.KKKKK.'
+];
+
+function phoneMessage(event) {
+  const [from, text] = event.phone;
+  const card = el('div', 'phone-msg');
+  card.appendChild(pixelSvg(PHONE_ROWS, { K: 'phone-edge', S: 'phone-screen' }, 'phone-icon'));
+  const words = el('div', 'phone-words');
+  words.append(el('p', 'phone-from', from), el('p', 'phone-text', text));
+  card.appendChild(words);
+  return card;
 }
 
 function selectChoice(id) {
@@ -843,6 +869,7 @@ $('how-btn').addEventListener('click', (e) => togglePanel(e.currentTarget, () =>
 // ---------- Wiring ----------
 
 function restart() {
+  document.querySelectorAll('.remind-msg').forEach((p) => { p.textContent = ''; });
   state = newRun(todayIndex());
   ui = freshUi();
   render();
@@ -877,6 +904,11 @@ $('start-btn').addEventListener('click', () => {
   ui = freshUi();
   render();
 });
+document.querySelectorAll('.remind-btn').forEach((b) => b.addEventListener('click', () => {
+  const box = b.closest('.remind');
+  downloadIcs(reminderIcs(box.querySelector('.remind-time').value));
+  box.querySelector('.remind-msg').textContent = 'Saved. Open the file to add it to your calendar.';
+}));
 $('again-btn').addEventListener('click', restart);
 $('retry-btn').addEventListener('click', restart);
 
