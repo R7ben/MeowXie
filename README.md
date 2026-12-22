@@ -1,38 +1,60 @@
 # Meowxie: Survive Till Friday
 
-A short browser game: make your money last three days, starting on today's weekday, and convince a suspicious cat banker before you spend. A Tuesday start means surviving till Friday.
+**You have a small budget, three days, and a suspicious AI cat who controls your money. Convince her before you spend.**
+
+**Play it:** https://meowxie.vercel.app (runs in the browser, no login)
+
+Built for LARPATHON on 22 December 2026.
+
+## The real problem
+
+Students like us rarely go broke in one big purchase. The money goes in small "it's not that much" moments, until the week feels impossible. Budgeting apps tell you afterwards. Meowxie stops you before you pay and makes you say why.
+
+## How to play
+
+1. **Eat** to keep your energy up.
+2. **Tap a choice** to see what it does to your week. Red days mean you run out.
+3. **Type your reason.** Meowxie approves it, refuses it or offers something cheaper.
+4. **Survive three days** without your energy hitting zero.
+
+Each run starts on today's real weekday, with 21 events across the week. You can set your own budget and currency, and on the first two days you can type in anything you're tempted to buy.
+
+## How the AI works
+
+- The player's typed reason, the event, trust level and past excuses go to the Gemini API through one serverless function, `api/cat.js`.
+- Gemini judges the reason, replies in character and flags repeated excuses.
+- **Plain code controls all money, energy and scoring**, and checks every verdict before using it.
+- The main model is `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as a backup.
+- If the AI fails or takes over eight seconds, a clearly labelled "Offline cat" answers.
+
+What is simplified or hard-coded is listed in [SHORTCUTS.md](SHORTCUTS.md).
 
 ## Run it locally
-
-ES modules need a web server (opening `index.html` as a file won't work):
 
 ```
 python -m http.server 8000
 ```
 
-Then open http://localhost:8000. This serves the game only: `/api/cat` isn't available, so the labelled Offline cat answers.
+Then open http://localhost:8000. This serves the game only, so the Offline cat answers.
 
-To run with the AI, use the Vercel CLI (`vercel dev`) with `GEMINI_API_KEY` set in your environment. Never commit a key.
+To run it with the AI, use `vercel dev` with these environment variables. Never commit a key.
 
-## Status
-
-- The full game loop works: three days in a row from today's weekday, 21 weekday events, meals, what-if preview, arguing, verdicts, receipt and collapse.
-- Players set their own budget and currency (USD, EUR, GBP, INR, MYR, SGD, IDR, CAD, AUD). Prices scale with the budget; this is not a currency conversion.
-- "How it works" on the start screen, a "?" help panel on the meal, event and verdict screens, an in-game phone message for each event, and "Remind me tomorrow", which saves a calendar file.
-- Meowxie's verdicts come from the Gemini API through one serverless function, `api/cat.js` (main model `gemini-3.5-flash-lite`, backup `gemini-3.1-flash-lite`; set with `GEMINI_MODEL` and `GEMINI_BACKUP_MODEL`). Plain code checks every verdict and controls all money, energy and score.
-- If the AI fails or takes over eight seconds, a clearly labelled "Offline cat" answers. See `SHORTCUTS.md`.
+| Name | Needed | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | Yes | Your Gemini API key |
+| `GEMINI_MODEL` | No | Main model |
+| `GEMINI_BACKUP_MODEL` | No | Backup model |
 
 ## Built with
 
-- HTML, CSS and plain JavaScript modules. No libraries, no build step.
-- Fonts: Jersey 15 and Pixelify Sans, from Google Fonts (SIL Open Font License).
-- AI in the game: Google Gemini API (`generateContent`, structured JSON output).
-- AI tools used to build it: Claude (Claude Code).
+HTML, CSS and plain JavaScript modules, hosted on Vercel. No libraries and no build step.
 
-## Credits
+## AI tools and credits
 
-- Music: "Cats Meow" by sweetfinger, from Pixabay (Pixabay Content License).
-- Fonts: Jersey 15 and Pixelify Sans, Google Fonts, SIL Open Font License.
-- Art: the cat images and backgrounds in `assets/` were made with AI image tools.
+- **Planning, code and video editing:** Claude and Claude Code
+- **Demo video:** Google Flow for the opening animation, Piper for the AI voice
+- **Art:** cat images made with AI image tools; backgrounds generated with code
+- **Music:** "Cats Meow" by sweetfinger, from Pixabay (Pixabay Content License)
+- **Fonts:** Jersey 15 and Pixelify Sans, Google Fonts (SIL Open Font License)
 
-Planning docs are in `docs/`.
+Planning docs are in [docs/](docs/).
